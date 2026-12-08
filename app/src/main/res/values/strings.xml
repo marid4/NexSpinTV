@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NexSpin TV</string>
+    <string name="app_tagline">Musik &amp; Spirit</string>
+    <string name="notification_channel_name">Media Playback</string>
+    <string name="notification_channel_desc">Controls for audio and video playback</string>
+</resources>
