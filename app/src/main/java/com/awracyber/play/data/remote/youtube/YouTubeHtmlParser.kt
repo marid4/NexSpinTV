@@ -162,8 +162,10 @@ class YouTubeHtmlParser @Inject constructor(
     }
 
     fun extractContinuationToken(htmlOrJson: String): String? {
-        val regex = Regex(""""token"\s*:\s*"([^"]{20,})"""")
-        return regex.find(htmlOrJson)?.groupValues?.getOrNull(1)
+        val cmdRegex = Regex(""""continuationCommand"\s*:\s*\{[^}]*"token"\s*:\s*"([^"]{16,})"""")
+        cmdRegex.find(htmlOrJson)?.groupValues?.getOrNull(1)?.let { return it }
+        val fallbackRegex = Regex(""""token"\s*:\s*"([A-Za-z0-9_=-]{24,})"""")
+        return fallbackRegex.find(htmlOrJson)?.groupValues?.getOrNull(1)
     }
 
     fun parseVideosFromHtml(html: String, category: String): List<YouTubeVideoDto> {

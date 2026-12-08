@@ -21,7 +21,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -36,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,8 +68,34 @@ fun TvSearchScreen(
     onOpenPlaylist: () -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val recentSearches by viewModel.recentSearches.collectAsStateWithLifecycle()
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrEmpty()) {
+                viewModel.submitSearch(spoken)
+            }
+        }
+    }
+
+    fun startVoiceSearch() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan judul lagu, artis, atau video...")
+        }
+        runCatching { voiceLauncher.launch(intent) }.onFailure {
+            Toast.makeText(context, "Pencarian suara tidak tersedia di perangkat ini", Toast.LENGTH_SHORT).show()
+        }
+    }
     val jooxGreen = Color(0xFF00E676)
     val ytRed = Color(0xFFFF0033)
 
@@ -129,6 +163,12 @@ fun TvSearchScreen(
                     unfocusedTextColor = TextPrimary
                 ),
                 modifier = Modifier.weight(1f)
+            )
+            TvFocusableButton(
+                label = "Mic",
+                icon = Icons.Default.Mic,
+                highlighted = false,
+                onClick = { startVoiceSearch() }
             )
             TvFocusableButton(
                 label = "Cari",

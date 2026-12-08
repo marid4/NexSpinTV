@@ -79,10 +79,19 @@ class YouTubeScraperDataSource @Inject constructor(
             pageCount++
         }
 
-        if (allItems.size in 1..34) {
-            val extraUrl = "https://www.youtube.com/results?search_query=$encoded+official+audio&gl=ID&hl=id"
-            fetchAndParseHtml(extraUrl, "Search ID", cookie).first.forEach {
-                allItems.putIfAbsent(it.videoId ?: it.id, it)
+        if (allItems.size < 80) {
+            val extraSuffixes = listOf("terbaru", "populer", "indonesia", "hari ini")
+            for (suffix in extraSuffixes) {
+                if (allItems.size >= 150) break
+                val extraEncoded = URLEncoder.encode("$query $suffix", "UTF-8")
+                val extraUrl = "https://www.youtube.com/results?search_query=$extraEncoded&gl=ID&hl=id"
+                val (extraItems, extraToken) = fetchAndParseHtml(extraUrl, "Search ID", cookie)
+                extraItems.forEach { allItems.putIfAbsent(it.videoId ?: it.id, it) }
+                if (extraToken != null && allItems.size < 150) {
+                    fetchContinuation(extraToken, "Search ID", cookie).first.forEach {
+                        allItems.putIfAbsent(it.videoId ?: it.id, it)
+                    }
+                }
             }
         }
 
