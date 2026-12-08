@@ -1,4 +1,4 @@
-# AwraCyberPlay
+# NexSpinTv
 
 **Premium Audio & Video Player** untuk Android berbasis **Kotlin**, **Jetpack Compose + Material 3**, **Media3 ExoPlayer**, **Hilt**, dan **Room** dengan tema **Cyber Dark** (aksen neon ungu & cyan).
 
@@ -27,22 +27,6 @@
 - **Minimum SDK**: 24 | **Target / Compile SDK**: 34
 
 ## Cara Build Lokal
-
-1. Clone repository atau ekstrak arsip proyek `AwraCyberPlay`.
-2. Buka folder `AwraCyberPlay` di **Android Studio** (Jellyfish / Koala atau lebih baru) dengan **JDK 17**.
-3. Pastikan Gradle sync selesai, lalu jalankan:
-   ```bash
-   chmod +x gradlew
-   ./gradlew assembleDebug
-   ```
-4. File APK debug akan tersedia di `app/build/outputs/apk/debug/app-debug.apk`.
-
-## Cara Build via GitHub Actions
-
-1. Push proyek ke repository GitHub pada branch `main` atau `master`.
-2. Workflow `.github/workflows/android-build.yml` akan otomatis berjalan (atau picu manual melalui tab **Actions -> workflow_dispatch**).
-3. Unduh hasil APK dari bagian **Artifacts** (`AwraCyberPlay-debug-apk`).
-4. Untuk membuat rilis otomatis dengan file APK terlampir, push tag versi seperti `v1.0.0`.
 
 ## Disclaimer Penggunaan Scraper YouTube
 
