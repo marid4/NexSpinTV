@@ -58,7 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.awracyber.play.domain.model.RepeatModeOption
-import com.awracyber.play.presentation.player.FullPlayerViewModel
+import com.awracyber.play.presentation.player.PlayerViewModel
 import com.awracyber.play.presentation.theme.CyberBackground
 import com.awracyber.play.presentation.theme.CyberPink
 import com.awracyber.play.presentation.theme.CyberSurface
@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TvPlayerScreen(
     onBack: () -> Unit,
-    viewModel: FullPlayerViewModel = hiltViewModel()
+    viewModel: PlayerViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

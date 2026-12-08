@@ -57,7 +57,7 @@ fun TvLibraryScreen(
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
 
-    val tabs = listOf(LibraryTab.SONGS, LibraryTab.VIDEOS, LibraryTab.FAVORITES, LibraryTab.RECENTLY_PLAYED)
+    val tabs = listOf(LibraryTab.SONGS, LibraryTab.VIDEOS, LibraryTab.FAVORITES, LibraryTab.RECENT)
 
     fun playList(item: MediaItem, list: List<MediaItem>) {
         viewModel.playItem(item, list)
@@ -105,7 +105,7 @@ fun TvLibraryScreen(
             LibraryTab.SONGS -> state.songs
             LibraryTab.VIDEOS -> state.videos
             LibraryTab.FAVORITES -> favorites
-            LibraryTab.RECENTLY_PLAYED -> recentlyPlayed
+            LibraryTab.RECENT -> recentlyPlayed
             else -> state.songs
         }
 

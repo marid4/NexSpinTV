@@ -53,7 +53,7 @@ class TvMainActivity : ComponentActivity() {
 
         setContent {
             val settings by settingsRepository.settings.collectAsState(initial = null)
-            AwraCyberPlayTheme(themeName = settings?.colorTheme ?: AppColorTheme.CYBER_NEON.name) {
+            AwraCyberPlayTheme(themeName = settings?.appThemeName ?: AppColorTheme.CYBER_NEON.name) {
                 var showSplash by remember { mutableStateOf(true) }
                 var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
                 var isDownloadingUpdate by remember { mutableStateOf(false) }

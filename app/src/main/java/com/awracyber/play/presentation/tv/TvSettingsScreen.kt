@@ -57,7 +57,7 @@ fun TvSettingsScreen(
                     AppColorTheme.entries.forEach { theme ->
                         TvFocusableChip(
                             label = theme.label,
-                            selected = settings.colorTheme == theme.name,
+                            selected = settings.appThemeName == theme.name,
                             accentColor = theme.primary,
                             onClick = { viewModel.setAppThemeName(theme.name) }
                         )
