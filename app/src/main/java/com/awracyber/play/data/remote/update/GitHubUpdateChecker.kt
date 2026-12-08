@@ -53,7 +53,7 @@ class GitHubUpdateChecker @Inject constructor(
                 val req = Request.Builder()
                     .url(url)
                     .header("Accept", "application/vnd.github+json")
-                    .header("User-Agent", "AwraCyberPlay/${BuildConfig.VERSION_NAME}")
+                    .header("User-Agent", "NexSpinTV/${BuildConfig.VERSION_NAME}")
                     .build()
 
                 okHttpClient.newCall(req).execute().use { resp ->
@@ -100,7 +100,7 @@ class GitHubUpdateChecker @Inject constructor(
 
             val outDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
             if (!outDir.exists()) outDir.mkdirs()
-            val apkFile = File(outDir, "AwraCyberPlay-update.apk")
+            val apkFile = File(outDir, "NexSpinTV-update.apk")
             if (apkFile.exists()) apkFile.delete()
 
             val req = Request.Builder().url(downloadUrl).build()
