@@ -73,6 +73,7 @@ sealed class TvRoute(val route: String, val label: String, val icon: ImageVector
     data object Ytdlp : TvRoute("tv_ytdlp", "YTDLP", Icons.Default.Download)
     data object Settings : TvRoute("tv_settings", "Settings", Icons.Default.Settings)
     data object Player : TvRoute("tv_player", "Player", null)
+    data object PlaylistDetail : TvRoute("tv_playlist_detail", "Playlist", null)
 }
 
 @Composable
@@ -165,7 +166,8 @@ fun TvMainShell(
                         composable(TvRoute.Home.route) {
                             TvHomeScreen(
                                 onOpenPlayer = { navController.navigate(TvRoute.Player.route) },
-                                onNavigateToSearch = { navController.navigate(TvRoute.Search.route) }
+                                onNavigateToSearch = { navController.navigate(TvRoute.Search.route) },
+                                onOpenPlaylist = { navController.navigate(TvRoute.PlaylistDetail.route) }
                             )
                         }
                         composable(TvRoute.Library.route) {
@@ -175,7 +177,8 @@ fun TvMainShell(
                         }
                         composable(TvRoute.Search.route) {
                             TvSearchScreen(
-                                onOpenPlayer = { navController.navigate(TvRoute.Player.route) }
+                                onOpenPlayer = { navController.navigate(TvRoute.Player.route) },
+                                onOpenPlaylist = { navController.navigate(TvRoute.PlaylistDetail.route) }
                             )
                         }
                         composable(TvRoute.Ytdlp.route) {
@@ -189,6 +192,12 @@ fun TvMainShell(
                         composable(TvRoute.Player.route) {
                             TvPlayerScreen(
                                 onBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable(TvRoute.PlaylistDetail.route) {
+                            TvPlaylistDetailScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenPlayer = { navController.navigate(TvRoute.Player.route) }
                             )
                         }
                     }

@@ -15,6 +15,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.net.URLEncoder
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -68,7 +71,7 @@ class YouTubeScraperDataSource @Inject constructor(
 
         var token = firstToken
         var pageCount = 0
-        while (token != null && allItems.size < 150 && pageCount < 5) {
+        while (token != null && allItems.size < 500 && pageCount < 12) {
             val (nextItems, nextToken) = fetchContinuation(token, "Search ID", cookie)
             if (nextItems.isEmpty()) break
             nextItems.forEach { allItems.putIfAbsent(it.videoId ?: it.id, it) }
@@ -284,4 +287,171 @@ class YouTubeScraperDataSource @Inject constructor(
             }
         }.getOrElse { emptyList<MediaItem>() to null }
     }
+
+    suspend fun fetchPlaylistTracks(playlistUrl: String): List<MediaItem> = withContext(Dispatchers.IO) {
+        val settings = prefs.settingsFlow.first()
+        val cookie = if (settings.youtubeLoggedIn) settings.youtubeCookie else ""
+        val listId = Regex("[?&]list=([^&]+)").find(playlistUrl)?.groupValues?.getOrNull(1)
+            ?: return@withContext emptyList()
+        val cleanListId = listId.removePrefix("VL")
+        val seedVid = Regex("[?&]v=([a-zA-Z0-9_-]{11})").find(playlistUrl)?.groupValues?.getOrNull(1)
+            ?: if (cleanListId.startsWith("RD") && cleanListId.length >= 13) cleanListId.substring(2, 13) else null
+
+        // 0. If this is a YouTube Radio/Mix (RD...), fetch via InnerTube /youtubei/v1/next
+        if (cleanListId.startsWith("RD") && !seedVid.isNullOrBlank()) {
+            val nextTracks = fetchNextMixTracks(seedVid, cleanListId, cookie)
+            if (nextTracks.isNotEmpty()) return@withContext nextTracks
+
+            val watchMixUrl = "https://www.youtube.com/watch?v=$seedVid&list=$cleanListId&gl=ID&hl=id"
+            val watchTracks = fetchAndParseHtml(watchMixUrl, "Mix", cookie).first.filter { !it.videoId.isNullOrBlank() }
+            if (watchTracks.isNotEmpty()) return@withContext watchTracks
+        }
+
+        // 1. Try YouTube Music InnerTube browse (VL + listId)
+        val browseId = if (cleanListId.startsWith("MPRE") || cleanListId.startsWith("VL")) cleanListId else "VL$cleanListId"
+        val musicTracks = fetchYouTubeMusicBrowse(browseId, "Playlist", cookie)
+            .filter { !it.videoId.isNullOrBlank() }
+        if (musicTracks.isNotEmpty()) return@withContext musicTracks
+
+        // 2. Try YouTube Web playlist HTML
+        val webUrl = "https://www.youtube.com/playlist?list=$cleanListId&gl=ID&hl=id"
+        val (webTracks, _) = fetchAndParseHtml(webUrl, "Playlist", cookie)
+        val playableWeb = webTracks.filter { !it.videoId.isNullOrBlank() }
+        if (playableWeb.isNotEmpty()) return@withContext playableWeb
+
+        // 3. Fallback to NewPipe PlaylistInfo
+        val npTracks = runCatching {
+            val infoUrl = if (seedVid != null) "https://www.youtube.com/watch?v=$seedVid&list=$cleanListId"
+            else "https://www.youtube.com/playlist?list=$cleanListId"
+            val info = PlaylistInfo.getInfo(ServiceList.YouTube, infoUrl)
+            info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { stream ->
+                val vid = Regex("""(?:v=|youtu\.be/)([a-zA-Z0-9_-]{11})""").find(stream.url)?.groupValues?.getOrNull(1)
+                    ?: return@mapNotNull null
+                val durMs = (stream.duration.coerceAtLeast(0L)) * 1000L
+                val min = stream.duration / 60
+                val sec = stream.duration % 60
+                val durText = if (stream.duration > 0) String.format("%d:%02d", min, sec) else "AUDIO"
+                MediaItem(
+                    id = "yt_$vid",
+                    title = stream.name ?: "Unknown",
+                    artistOrChannel = stream.uploaderName ?: "YouTube",
+                    durationMs = durMs,
+                    durationText = durText,
+                    thumbnailUrl = stream.thumbnails.lastOrNull()?.url ?: "https://i.ytimg.com/vi/$vid/hqdefault.jpg",
+                    mediaUri = "https://www.youtube.com/watch?v=$vid",
+                    isVideo = true,
+                    isRemote = true,
+                    videoId = vid,
+                    viewCountText = "Playlist",
+                    category = "Playlist"
+                )
+            }
+        }.getOrElse { emptyList() }
+        if (npTracks.isNotEmpty()) return@withContext npTracks
+
+        // 4. Final fallback for RD Mixes: fetch related videos via InnerTube next without playlistId
+        if (!seedVid.isNullOrBlank()) {
+            return@withContext fetchNextMixTracks(seedVid, null, cookie)
+        }
+        emptyList()
+    }
+
+    private fun fetchNextMixTracks(videoId: String, playlistId: String?, cookie: String): List<MediaItem> {
+        return runCatching {
+            val plField = if (!playlistId.isNullOrBlank()) "\"playlistId\": \"$playlistId\"," else ""
+            val payload = """
+                {
+                  "context": {
+                    "client": {
+                      "clientName": "WEB",
+                      "clientVersion": "2.20240726.00.00",
+                      "hl": "id",
+                      "gl": "ID"
+                    }
+                  },
+                  $plField
+                  "videoId": "$videoId"
+                }
+            """.trimIndent()
+            val builder = Request.Builder()
+                .url("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .header(
+                    "User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+                )
+            if (cookie.isNotBlank()) {
+                builder.header("Cookie", cookie)
+            }
+            okHttpClient.newCall(builder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyList()
+                val body = resp.body?.string().orEmpty()
+                if (body.isBlank()) return emptyList()
+                parser.parseVideosFromJson(body, "Mix")
+                    .map { it.toDomain() }
+                    .filter { !it.videoId.isNullOrBlank() }
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    suspend fun fetchYouTubeVideoMixes(): List<MediaItem> = withContext(Dispatchers.IO) {
+        val settings = prefs.settingsFlow.first()
+        val cookie = if (settings.youtubeLoggedIn) settings.youtubeCookie else ""
+        val out = LinkedHashMap<String, MediaItem>()
+
+        // 1. Fetch YouTube Music Home/Explore real Mixes & Playlists
+        val ytmMixes = (fetchYouTubeMusicBrowse("FEmusic_home", "Mix", cookie) +
+            fetchYouTubeMusicBrowse("FEmusic_explore", "Mix", cookie))
+            .filter { it.videoId == null }
+        ytmMixes.forEach { item ->
+            out[item.id] = item.copy(durationText = "Mix", viewCountText = "Mix Video")
+        }
+
+        // 2. Fetch YouTube Web filtered Playlists/Mixes (sp=EgIQAw%3D%3D)
+        val plUrl = "https://www.youtube.com/results?search_query=lagu+indonesia+terbaru&sp=EgIQAw%3D%3D&gl=ID&hl=id"
+        fetchAndParseHtml(plUrl, "Mix", cookie).first
+            .filter { it.videoId == null }
+            .forEach { item ->
+                out.putIfAbsent(
+                    item.id,
+                    item.copy(
+                        title = if (item.title.startsWith("Mix", ignoreCase = true)) item.title else "Mix - ${item.title}",
+                        durationText = "Mix",
+                        viewCountText = "Mix Video"
+                    )
+                )
+            }
+
+        // 3. Build real YouTube RD-Mixes from popular Indonesian music videos so Mix cards are always rich & playable
+        val seedVideos = fetchAndParseHtml(
+            "https://www.youtube.com/results?search_query=lagu+pop+rock+indonesia+official+music+video&gl=ID&hl=id",
+            "Mix",
+            cookie
+        ).first.filter { !it.videoId.isNullOrBlank() }
+
+        seedVideos.forEach { v ->
+            val vid = v.videoId ?: return@forEach
+            val rdId = "yt_pl_RD$vid"
+            out.putIfAbsent(
+                rdId,
+                MediaItem(
+                    id = rdId,
+                    title = if (v.title.startsWith("Mix", ignoreCase = true)) v.title else "Mix - ${v.title}",
+                    artistOrChannel = "${v.artistOrChannel}, dan lainnya",
+                    durationMs = 0L,
+                    durationText = "Mix",
+                    thumbnailUrl = v.thumbnailUrl,
+                    mediaUri = "https://www.youtube.com/playlist?list=RD$vid",
+                    isVideo = false,
+                    isRemote = true,
+                    videoId = null,
+                    viewCountText = "Mix Video",
+                    category = "Mix"
+                )
+            )
+        }
+
+        out.values.toList()
+    }
+
 }

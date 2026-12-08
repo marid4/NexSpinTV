@@ -10,6 +10,7 @@ import com.awracyber.play.domain.repository.SettingsRepository
 import com.awracyber.play.domain.usecase.SearchYouTubeUseCase
 import com.awracyber.play.domain.usecase.ToggleFavoriteUseCase
 import com.awracyber.play.presentation.player.PlaybackManager
+import com.awracyber.play.presentation.playlist.SelectedPlaylistHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +43,8 @@ class SearchViewModel @Inject constructor(
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
     private val localMediaRepository: LocalMediaRepository,
     private val settingsRepository: SettingsRepository,
-    private val playbackManager: PlaybackManager
+    private val playbackManager: PlaybackManager,
+    private val selectedPlaylistHolder: SelectedPlaylistHolder
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -115,6 +117,13 @@ class SearchViewModel @Inject constructor(
 
     fun clearSearchHistory() {
         viewModelScope.launch { settingsRepository.clearSearchHistory() }
+    }
+
+    fun isPlaylistOrMix(item: MediaItem): Boolean =
+        item.videoId == null && item.mediaUri.contains("list=")
+
+    fun openPlaylist(item: MediaItem) {
+        selectedPlaylistHolder.set(item)
     }
 
     fun playItem(item: MediaItem, list: List<MediaItem>) {

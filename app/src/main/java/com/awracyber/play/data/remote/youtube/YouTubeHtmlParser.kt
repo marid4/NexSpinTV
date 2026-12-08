@@ -28,7 +28,7 @@ class YouTubeHtmlParser @Inject constructor(
         seenIds: MutableSet<String>,
         out: MutableList<YouTubeVideoDto>
     ) {
-        if (out.size >= 250) return
+        if (out.size >= 1000) return
         when (element) {
             is JsonObject -> {
                 // Capture real YouTube Music shelf title if present
@@ -209,15 +209,28 @@ class YouTubeHtmlParser @Inject constructor(
         seenIds: MutableSet<String>,
         out: MutableList<YouTubeVideoDto>
     ) {
-        if (out.size >= 250) return
+        if (out.size >= 1000) return
         when (element) {
             is JsonObject -> {
                 val renderer = element["videoRenderer"]?.jsonObject
                     ?: element["gridVideoRenderer"]?.jsonObject
                     ?: element["compactVideoRenderer"]?.jsonObject
                     ?: element["playlistVideoRenderer"]?.jsonObject
+                    ?: element["playlistPanelVideoRenderer"]?.jsonObject
                 if (renderer != null) {
                     parseRenderer(renderer, category)?.let { dto ->
+                        if (seenIds.add(dto.videoId)) {
+                            out.add(dto)
+                        }
+                    }
+                }
+                val mixRenderer = element["radioRenderer"]?.jsonObject
+                    ?: element["compactRadioRenderer"]?.jsonObject
+                    ?: element["playlistRenderer"]?.jsonObject
+                    ?: element["gridPlaylistRenderer"]?.jsonObject
+                if (mixRenderer != null) {
+                    val isMix = element.containsKey("radioRenderer") || element.containsKey("compactRadioRenderer")
+                    parseRadioOrPlaylistRenderer(mixRenderer, category, isMix)?.let { dto ->
                         if (seenIds.add(dto.videoId)) {
                             out.add(dto)
                         }
@@ -290,4 +303,34 @@ class YouTubeHtmlParser @Inject constructor(
             else -> 0L
         }
     }
+
+    private fun parseRadioOrPlaylistRenderer(obj: JsonObject, category: String, isMix: Boolean): YouTubeVideoDto? {
+        val playlistId = obj["playlistId"]?.jsonPrimitive?.content ?: return null
+        val title = extractText(obj["title"]) ?: return null
+        if (isUnavailableTitle(title)) return null
+        val subtitle = extractText(obj["longBylineText"])
+            ?: extractText(obj["shortBylineText"])
+            ?: if (isMix) "Mix YouTube" else "Playlist YouTube"
+        val thumb = obj["thumbnail"]?.jsonObject
+            ?.get("thumbnails")?.jsonArray
+            ?.lastOrNull()?.jsonObject
+            ?.get("url")?.jsonPrimitive?.content
+            ?: obj["thumbnails"]?.jsonArray
+                ?.firstOrNull()?.jsonObject
+                ?.get("thumbnails")?.jsonArray
+                ?.lastOrNull()?.jsonObject
+                ?.get("url")?.jsonPrimitive?.content
+            ?: ""
+        return YouTubeVideoDto(
+            videoId = "pl_$playlistId",
+            title = title,
+            channelName = subtitle,
+            durationText = if (isMix || title.contains("Mix", ignoreCase = true)) "Mix" else "Playlist",
+            durationMs = 0L,
+            thumbnailUrl = thumb,
+            viewCountText = if (isMix) "Mix Video" else "Playlist",
+            category = category
+        )
+    }
+
 }

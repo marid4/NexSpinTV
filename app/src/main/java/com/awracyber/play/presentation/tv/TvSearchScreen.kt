@@ -57,6 +57,7 @@ import com.awracyber.play.presentation.theme.TextSecondary
 @Composable
 fun TvSearchScreen(
     onOpenPlayer: () -> Unit,
+    onOpenPlaylist: () -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -176,8 +177,13 @@ fun TvSearchScreen(
                         items(items, key = { "tv_search_${it.id}" }) { item ->
                             TvFocusableCard(
                                 onClick = {
-                                    viewModel.playItem(item, items)
-                                    onOpenPlayer()
+                                    if (viewModel.isPlaylistOrMix(item)) {
+                                        viewModel.openPlaylist(item)
+                                        onOpenPlaylist()
+                                    } else {
+                                        viewModel.playItem(item, items)
+                                        onOpenPlayer()
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { _ ->

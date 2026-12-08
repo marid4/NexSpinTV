@@ -59,6 +59,7 @@ import com.awracyber.play.presentation.theme.TextSecondary
 fun TvHomeScreen(
     onOpenPlayer: () -> Unit,
     onNavigateToSearch: () -> Unit,
+    onOpenPlaylist: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -69,8 +70,13 @@ fun TvHomeScreen(
     val ytRed = Color(0xFFFF0033)
 
     fun playListItem(item: MediaItem, queue: List<MediaItem>) {
-        viewModel.playItem(item, queue)
-        onOpenPlayer()
+        if (viewModel.isPlaylistOrMix(item)) {
+            viewModel.openPlaylist(item)
+            onOpenPlaylist()
+        } else {
+            viewModel.playItem(item, queue)
+            onOpenPlayer()
+        }
     }
 
     Column(

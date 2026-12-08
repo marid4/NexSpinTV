@@ -3,6 +3,7 @@ package com.awracyber.play.presentation.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.awracyber.play.data.remote.joox.JooxDataSource
+import com.awracyber.play.data.remote.youtube.YouTubeScraperDataSource
 import com.awracyber.play.domain.model.FeedCategory
 import com.awracyber.play.domain.model.MediaItem
 import com.awracyber.play.domain.model.Resource
@@ -12,6 +13,7 @@ import com.awracyber.play.domain.usecase.GetYouTubeFeedUseCase
 import com.awracyber.play.domain.usecase.SearchYouTubeUseCase
 import com.awracyber.play.domain.usecase.ToggleFavoriteUseCase
 import com.awracyber.play.presentation.player.PlaybackManager
+import com.awracyber.play.presentation.playlist.SelectedPlaylistHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,13 +55,14 @@ enum class YouTubeVideoChip(
     val category: FeedCategory?,
     val searchQuery: String?
 ) {
-    ALL("Semua", FeedCategory.POPULAR, null),
-    SHORTS("Shorts", null, "youtube shorts viral indonesia terbaru"),
+    ALL("Semua", null, "video trending populer indonesia terbaru hari ini"),
     MUSIC("Musik", null, "video musik indonesia terbaru official"),
-    GAMING("Game", null, "gaming indonesia terbaru"),
+    MIX("Mix", null, "Mix - lagu indonesia playlist"),
     LIVE("Live", null, "live streaming indonesia sekarang"),
+    FOOTBALL("Sepak Bola", null, "highlights sepak bola terbaru liga inggris liga champions timnas indonesia"),
+    SHORTS("Shorts", null, "youtube shorts viral indonesia terbaru"),
+    GAMING("Game", null, "gaming indonesia terbaru"),
     NEWS("Berita", null, "berita terkini indonesia hari ini"),
-    SPORTS("Olahraga", null, "highlights sepak bola terbaru"),
     PODCAST("Podcast", null, "podcast indonesia terbaru"),
     TECH("Teknologi", null, "review gadget teknologi indonesia"),
     COOKING("Kuliner", null, "vlog kuliner indonesia")
@@ -90,10 +93,12 @@ class HomeViewModel @Inject constructor(
     private val getYouTubeFeed: GetYouTubeFeedUseCase,
     private val searchYouTube: SearchYouTubeUseCase,
     private val jooxDataSource: JooxDataSource,
+    private val youTubeScraperDataSource: YouTubeScraperDataSource,
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
     localMediaRepository: LocalMediaRepository,
     private val settingsRepository: SettingsRepository,
-    private val playbackManager: PlaybackManager
+    private val playbackManager: PlaybackManager,
+    private val selectedPlaylistHolder: SelectedPlaylistHolder
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -192,13 +197,27 @@ class HomeViewModel @Inject constructor(
         ytVideoJob?.cancel()
         _uiState.update { it.copy(selectedYouTubeChip = chip, youtubeVideoFeedState = Resource.Loading) }
         ytVideoJob = viewModelScope.launch {
-            val flow = if (chip.category != null) {
-                getYouTubeFeed(chip.category, forceRefresh)
+            if (chip == YouTubeVideoChip.MIX) {
+                runCatching { youTubeScraperDataSource.fetchYouTubeVideoMixes() }
+                    .onSuccess { list ->
+                        _uiState.update {
+                            it.copy(youtubeVideoFeedState = if (list.isEmpty()) Resource.Empty else Resource.Success(list))
+                        }
+                    }
+                    .onFailure { err ->
+                        _uiState.update {
+                            it.copy(youtubeVideoFeedState = Resource.Error(err.localizedMessage ?: "Gagal memuat Mix Video", err))
+                        }
+                    }
             } else {
-                searchYouTube(chip.searchQuery.orEmpty(), forceRefresh)
-            }
-            flow.collect { res ->
-                _uiState.update { it.copy(youtubeVideoFeedState = res) }
+                val flow = if (chip.category != null) {
+                    getYouTubeFeed(chip.category, forceRefresh)
+                } else {
+                    searchYouTube(chip.searchQuery.orEmpty(), forceRefresh)
+                }
+                flow.collect { res ->
+                    _uiState.update { it.copy(youtubeVideoFeedState = res) }
+                }
             }
         }
     }
@@ -225,6 +244,13 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun isPlaylistOrMix(item: MediaItem): Boolean =
+        item.videoId == null && item.mediaUri.contains("list=")
+
+    fun openPlaylist(item: MediaItem) {
+        selectedPlaylistHolder.set(item)
     }
 
     fun playItem(item: MediaItem, list: List<MediaItem>) {
