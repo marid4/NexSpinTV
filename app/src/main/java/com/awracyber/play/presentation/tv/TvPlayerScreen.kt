@@ -3,22 +3,22 @@ package com.awracyber.play.presentation.tv
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -41,7 +44,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +88,8 @@ fun TvPlayerScreen(
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val item = state.currentItem
 
+    var isFullscreen by remember { mutableStateOf(false) }
+
     val lines = state.lyricsResult?.lines.orEmpty()
     val activeIdx = lines.indexOfLast { it.timeMs <= state.positionMs }.coerceAtLeast(0)
     val lyricsListState = rememberLazyListState()
@@ -94,6 +102,89 @@ fun TvPlayerScreen(
         }
     }
 
+    if (isFullscreen) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                state.isExtractingStream -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = NeonCyan)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Memuat stream...", color = TextPrimary)
+                    }
+                }
+                !state.isAudioOnlyMode && item?.isVideo == true && controller != null -> {
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                player = controller
+                                useController = false
+                            }
+                        },
+                        update = { view -> view.player = controller },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                !item?.thumbnailUrl.isNullOrBlank() -> {
+                    AsyncImage(
+                        model = item?.thumbnailUrl,
+                        contentDescription = item?.title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                else -> {
+                    Icon(
+                        imageVector = Icons.Default.Audiotrack,
+                        contentDescription = null,
+                        tint = NeonPurple,
+                        modifier = Modifier.size(96.dp)
+                    )
+                }
+            }
+
+            // Floating D-Pad Fullscreen Controls Bar
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 20.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TvFocusableButton(
+                    label = "Keluar Full",
+                    icon = Icons.Default.FullscreenExit,
+                    onClick = { isFullscreen = false }
+                )
+                TvFocusableButton(
+                    label = "Prev",
+                    icon = Icons.Default.SkipPrevious,
+                    onClick = { viewModel.playbackManager.skipPrevious() }
+                )
+                TvFocusableButton(
+                    label = if (state.isPlaying) "Jeda" else "Putar",
+                    icon = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    highlighted = true,
+                    onClick = { viewModel.playbackManager.togglePlayPause() }
+                )
+                TvFocusableButton(
+                    label = "Next",
+                    icon = Icons.Default.SkipNext,
+                    onClick = { viewModel.playbackManager.skipNext() }
+                )
+            }
+        }
+        return
+    }
+
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -102,10 +193,10 @@ fun TvPlayerScreen(
                     listOf(Color(0xFF0E1529), CyberBackground)
                 )
             )
-            .padding(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // Left Column: Video / Cover Art + Transport Controls
+        // Left Column: Video / Cover Art + Transport Controls (weight(1f) on viewport guarantees bottom buttons stay visible)
         Column(modifier = Modifier.weight(1.15f).fillMaxHeight()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -115,7 +206,9 @@ fun TvPlayerScreen(
                 TvFocusableButton(
                     label = "Kembali",
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    onClick = onBack
+                    onClick = onBack,
+                    paddingHorizontal = 12.dp,
+                    paddingVertical = 7.dp
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvFocusableChip(
@@ -128,19 +221,26 @@ fun TvPlayerScreen(
                         selected = !state.isAudioOnlyMode,
                         onClick = { viewModel.playbackManager.setAudioOnlyMode(false) }
                     )
+                    TvFocusableButton(
+                        label = "Full",
+                        icon = Icons.Default.Fullscreen,
+                        onClick = { isFullscreen = true },
+                        paddingHorizontal = 12.dp,
+                        paddingVertical = 7.dp
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Video / Cover Viewport
+            // Video / Cover Viewport — flexible weight so bottom controls never clip off-screen
             Box(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(CyberSurface)
-                    .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
+                    .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 when {
@@ -174,21 +274,21 @@ fun TvPlayerScreen(
                         )
                     }
                     else -> {
-                        androidx.compose.material3.Icon(
+                        Icon(
                             imageVector = Icons.Default.Audiotrack,
                             contentDescription = null,
                             tint = NeonPurple,
-                            modifier = Modifier.size(72.dp)
+                            modifier = Modifier.size(64.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = item?.title ?: "Belum ada media dipilih",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -196,7 +296,7 @@ fun TvPlayerScreen(
             )
             Text(
                 text = item?.artistOrChannel.orEmpty(),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -214,45 +314,57 @@ fun TvPlayerScreen(
                 )
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(TimeFormatters.formatDuration(state.positionMs), color = TextSecondary, style = MaterialTheme.typography.labelMedium)
-                Text(TimeFormatters.formatDuration(state.durationMs), color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                Text(TimeFormatters.formatDuration(state.positionMs), color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                Text(TimeFormatters.formatDuration(state.durationMs), color = TextSecondary, style = MaterialTheme.typography.labelSmall)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // D-Pad Transport Row
+            // D-Pad Transport Row (horizontally scrollable so all buttons including Next & Fullscreen are always visible)
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TvFocusableButton(
                     label = "",
-                    icon = Icons.Default.Shuffle,
-                    highlighted = state.shuffleEnabled,
-                    onClick = { viewModel.playbackManager.toggleShuffle() }
-                )
-                TvFocusableButton(
-                    label = "",
                     icon = Icons.Default.SkipPrevious,
-                    onClick = { viewModel.playbackManager.skipPrevious() }
+                    onClick = { viewModel.playbackManager.skipPrevious() },
+                    paddingHorizontal = 12.dp,
+                    paddingVertical = 8.dp
                 )
                 TvFocusableButton(
                     label = if (state.isPlaying) "Jeda" else "Putar",
                     icon = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     highlighted = true,
-                    onClick = { viewModel.playbackManager.togglePlayPause() }
+                    onClick = { viewModel.playbackManager.togglePlayPause() },
+                    paddingHorizontal = 14.dp,
+                    paddingVertical = 8.dp
+                )
+                TvFocusableButton(
+                    label = "Next",
+                    icon = Icons.Default.SkipNext,
+                    onClick = { viewModel.playbackManager.skipNext() },
+                    paddingHorizontal = 12.dp,
+                    paddingVertical = 8.dp
                 )
                 TvFocusableButton(
                     label = "",
-                    icon = Icons.Default.SkipNext,
-                    onClick = { viewModel.playbackManager.skipNext() }
+                    icon = Icons.Default.Shuffle,
+                    highlighted = state.shuffleEnabled,
+                    onClick = { viewModel.playbackManager.toggleShuffle() },
+                    paddingHorizontal = 10.dp,
+                    paddingVertical = 8.dp
                 )
                 TvFocusableButton(
                     label = "",
                     icon = if (state.repeatMode == RepeatModeOption.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                     highlighted = state.repeatMode != RepeatModeOption.OFF,
-                    onClick = { viewModel.playbackManager.cycleRepeatMode() }
+                    onClick = { viewModel.playbackManager.cycleRepeatMode() },
+                    paddingHorizontal = 10.dp,
+                    paddingVertical = 8.dp
                 )
                 if (item != null) {
                     val isFav = item.id in favoriteIds
@@ -261,7 +373,9 @@ fun TvPlayerScreen(
                         icon = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         highlighted = isFav,
                         accentColor = CyberPink,
-                        onClick = { viewModel.toggleFavorite(item) }
+                        onClick = { viewModel.toggleFavorite(item) },
+                        paddingHorizontal = 10.dp,
+                        paddingVertical = 8.dp
                     )
                     if (item.isRemote) {
                         val dlAudio = state.isAudioOnlyMode || !item.isVideo
@@ -269,7 +383,9 @@ fun TvPlayerScreen(
                             label = if (downloadState.isDownloading) "${(downloadState.progress * 100).toInt()}%" else if (dlAudio) "DL MP3" else "DL MP4",
                             icon = Icons.Default.Download,
                             highlighted = downloadState.isDownloading,
-                            onClick = { viewModel.downloadCurrentMedia(item, audioOnly = dlAudio) }
+                            onClick = { viewModel.downloadCurrentMedia(item, audioOnly = dlAudio) },
+                            paddingHorizontal = 12.dp,
+                            paddingVertical = 8.dp
                         )
                     }
                 }
@@ -284,14 +400,14 @@ fun TvPlayerScreen(
                 .clip(RoundedCornerShape(20.dp))
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-                .padding(20.dp)
+                .padding(18.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Lirik Sinkron",
                         style = MaterialTheme.typography.titleLarge,
@@ -317,12 +433,14 @@ fun TvPlayerScreen(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
-                        }
+                        },
+                        paddingHorizontal = 12.dp,
+                        paddingVertical = 8.dp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             when {
                 state.isLoadingLyrics -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -337,7 +455,7 @@ fun TvPlayerScreen(
                 }
                 else -> LazyColumn(
                     state = lyricsListState,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     itemsIndexed(lines) { idx, line ->

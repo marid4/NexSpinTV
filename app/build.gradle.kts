@@ -17,7 +17,7 @@ android {
         targetSdk = 34
         versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 27
         versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.26"
-        buildConfigField("String", "GITHUB_REPO", "\"marid4/AwraCyberPlay\"")
+        buildConfigField("String", "GITHUB_REPO", "\"marid4/NexSpinTV\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
