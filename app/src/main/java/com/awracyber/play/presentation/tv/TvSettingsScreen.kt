@@ -56,7 +56,7 @@ import com.awracyber.play.presentation.components.AuthProvider
 import com.awracyber.play.presentation.components.GoogleAuthWebViewDialog
 import com.awracyber.play.presentation.settings.SettingsViewModel
 import com.awracyber.play.presentation.theme.AppColorTheme
-import com.awracyber.play.presentation.theme.NeonGreen
+import com.awracyber.play.presentation.theme.NeonCyan
 import com.awracyber.play.presentation.theme.TextPrimary
 import com.awracyber.play.presentation.theme.TextSecondary
 import kotlin.math.roundToInt
@@ -228,7 +228,7 @@ fun TvSettingsScreen(
                         Text(
                             text = if (settings.youtubeLoggedIn) "Status: Terhubung" else "Status: Akun Tamu (Belum Login)",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (settings.youtubeLoggedIn) NeonGreen else TextSecondary
+                            color = if (settings.youtubeLoggedIn) NeonCyan else TextSecondary
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -339,7 +339,7 @@ fun TvSettingsScreen(
                         Text(
                             text = if (settings.jooxLoggedIn) "Status: Terhubung" else "Status: Belum Login",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (settings.jooxLoggedIn) NeonGreen else TextSecondary
+                            color = if (settings.jooxLoggedIn) NeonCyan else TextSecondary
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

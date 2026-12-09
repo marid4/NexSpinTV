@@ -42,7 +42,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.awracyber.play.presentation.theme.CyberBackground
 import com.awracyber.play.presentation.theme.NeonCyan
-import com.awracyber.play.presentation.theme.NeonGreen
 import com.awracyber.play.presentation.theme.TextPrimary
 import com.awracyber.play.presentation.theme.TextSecondary
 import com.google.zxing.BarcodeFormat
@@ -194,7 +193,7 @@ fun TvCompanionPairingDialog(
                         Text(
                             text = "Berhasil menerima data login dari HP!",
                             style = MaterialTheme.typography.titleSmall,
-                            color = NeonGreen,
+                            color = NeonCyan,
                             fontWeight = FontWeight.Bold
                         )
                     }
