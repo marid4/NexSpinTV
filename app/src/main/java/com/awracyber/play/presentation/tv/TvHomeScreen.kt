@@ -207,32 +207,47 @@ fun TvHomeScreen(
                     }
 
                     if (state.activePlatform == HomePlatform.YOUTUBE) {
-                        item {
-                            TvCarouselRow(
-                                title = "Video Populer & Rekomendasi YouTube",
-                                items = items.take(12),
-                                isWide = true,
-                                onItemClick = { playListItem(it, items) }
-                            )
+                        val grouped = linkedMapOf<String, MutableList<MediaItem>>()
+                        items.forEach { media ->
+                            val key = media.category.ifBlank { state.selectedYouTubeChip.label }
+                            grouped.getOrPut(key) { mutableListOf() }.add(media)
                         }
-                        if (items.size > 6) {
-                            item {
-                                TvCarouselRow(
-                                    title = "Shorts & Sorotan Cepat",
-                                    items = items.drop(6).take(12),
-                                    isWide = false,
-                                    onItemClick = { playListItem(it, items) }
-                                )
+                        if (grouped.size > 1) {
+                            grouped.forEach { (catTitle, catItems) ->
+                                val chunks = catItems.chunked(16)
+                                chunks.forEachIndexed { idx, chunk ->
+                                    val rowTitle = if (chunks.size > 1) "$catTitle (${idx + 1})" else catTitle
+                                    item(key = "yt_row_${rowTitle}") {
+                                        TvCarouselRow(
+                                            title = rowTitle,
+                                            items = chunk,
+                                            isWide = !catTitle.contains("Shorts", ignoreCase = true),
+                                            onItemClick = { playListItem(it, catItems) }
+                                        )
+                                    }
+                                }
                             }
-                        }
-                        if (items.size > 12) {
-                            item {
-                                TvCarouselRow(
-                                    title = "Tonton Lainnya",
-                                    items = items.drop(12),
-                                    isWide = true,
-                                    onItemClick = { playListItem(it, items) }
-                                )
+                        } else {
+                            val chipLabel = state.selectedYouTubeChip.label
+                            val ytRowTitles = listOf(
+                                "$chipLabel — Video Populer & Pilihan Utama",
+                                "$chipLabel — Rekomendasi Untuk Anda",
+                                "$chipLabel — Sorotan & Trending",
+                                "$chipLabel — Video Terbaru",
+                                "$chipLabel — Pilihan Favorit Penonton",
+                                "$chipLabel — Tonton Lainnya",
+                                "$chipLabel — Eksplorasi Lanjutan"
+                            )
+                            items.chunked(14).forEachIndexed { idx, chunk ->
+                                val rowTitle = ytRowTitles.getOrElse(idx) { "$chipLabel — Bagian ${idx + 1}" }
+                                item(key = "yt_chunk_${idx}") {
+                                    TvCarouselRow(
+                                        title = rowTitle,
+                                        items = chunk,
+                                        isWide = idx != 2,
+                                        onItemClick = { playListItem(it, items) }
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -242,25 +257,79 @@ fun TvHomeScreen(
                                 it.durationText.contains("PLAYLIST", ignoreCase = true)
                         }
                         if (playlists.isNotEmpty()) {
-                            item {
-                                TvCarouselRow(
-                                    title = "Playlist & Mix Untuk Anda",
-                                    items = playlists,
-                                    isWide = false,
-                                    onItemClick = { playListItem(it, playlists) }
-                                )
+                            playlists.chunked(16).forEachIndexed { idx, plChunk ->
+                                val plTitle = if (idx == 0) "Playlist & Mix Untuk Anda" else "Mix & Koleksi Lainnya (${idx + 1})"
+                                item(key = "pl_row_${idx}") {
+                                    TvCarouselRow(
+                                        title = plTitle,
+                                        items = plChunk,
+                                        isWide = false,
+                                        onItemClick = { playListItem(it, playlists) }
+                                    )
+                                }
                             }
                         }
-                        item {
-                            TvCarouselRow(
-                                title = if (state.activePlatform == HomePlatform.JOOX) "Top Hits JOOX Indonesia" else "Pilihan Teratas Indonesia",
-                                items = items,
-                                isWide = false,
-                                onItemClick = { playListItem(it, items) }
-                            )
+
+                        val playableItems = items.filter { it.videoId != null }.ifEmpty { items }
+                        val groupedMusic = linkedMapOf<String, MutableList<MediaItem>>()
+                        playableItems.forEach { media ->
+                            val key = media.category.ifBlank {
+                                if (state.activePlatform == HomePlatform.JOOX) "Top Hits JOOX Indonesia" else "Pilihan Teratas Indonesia"
+                            }
+                            groupedMusic.getOrPut(key) { mutableListOf() }.add(media)
                         }
+
+                        if (groupedMusic.size > 1) {
+                            groupedMusic.forEach { (catTitle, catItems) ->
+                                val chunks = catItems.chunked(15)
+                                chunks.forEachIndexed { idx, chunk ->
+                                    val rowTitle = if (chunks.size > 1) "$catTitle (${idx + 1})" else catTitle
+                                    item(key = "mus_cat_${rowTitle}") {
+                                        TvCarouselRow(
+                                            title = rowTitle,
+                                            items = chunk,
+                                            isWide = false,
+                                            onItemClick = { playListItem(it, catItems) }
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            val fallbackTitles = if (state.activePlatform == HomePlatform.JOOX) {
+                                listOf(
+                                    "Top Hits JOOX Indonesia",
+                                    "Lagu Populer JOOX",
+                                    "Rekomendasi Pilihan JOOX",
+                                    "Mood & Santai JOOX",
+                                    "Eksplorasi JOOX Lainnya"
+                                )
+                            } else {
+                                listOf(
+                                    "Pilihan Teratas Indonesia",
+                                    "Trending & Viral Saat Ini",
+                                    "Rekomendasi Lagu Untukmu",
+                                    "Pop, Akustik & Santai",
+                                    "Rilis Terbaru & Populer",
+                                    "Dangdut, Koplo & Remix",
+                                    "Hits Mancanegara & Barat",
+                                    "Eksplorasi Musik Lainnya"
+                                )
+                            }
+                            playableItems.chunked(14).forEachIndexed { idx, chunk ->
+                                val rowTitle = fallbackTitles.getOrElse(idx) { "Pilihan Lainnya (${idx + 1})" }
+                                item(key = "mus_chunk_${idx}") {
+                                    TvCarouselRow(
+                                        title = rowTitle,
+                                        items = chunk,
+                                        isWide = false,
+                                        onItemClick = { playListItem(it, playableItems) }
+                                    )
+                                }
+                            }
+                        }
+
                         if (favorites.isNotEmpty()) {
-                            item {
+                            item(key = "fav_row") {
                                 TvCarouselRow(
                                     title = "Favorit Anda",
                                     items = favorites,

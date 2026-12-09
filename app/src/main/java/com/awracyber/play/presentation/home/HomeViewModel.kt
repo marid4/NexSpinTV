@@ -197,7 +197,19 @@ class HomeViewModel @Inject constructor(
         ytVideoJob?.cancel()
         _uiState.update { it.copy(selectedYouTubeChip = chip, youtubeVideoFeedState = Resource.Loading) }
         ytVideoJob = viewModelScope.launch {
-            if (chip == YouTubeVideoChip.MIX) {
+            if (chip == YouTubeVideoChip.ALL) {
+                runCatching { youTubeScraperDataSource.fetchYouTubeHomeFeed() }
+                    .onSuccess { list ->
+                        _uiState.update {
+                            it.copy(youtubeVideoFeedState = if (list.isEmpty()) Resource.Empty else Resource.Success(list))
+                        }
+                    }
+                    .onFailure { err ->
+                        _uiState.update {
+                            it.copy(youtubeVideoFeedState = Resource.Error(err.localizedMessage ?: "Gagal memuat Beranda YouTube", err))
+                        }
+                    }
+            } else if (chip == YouTubeVideoChip.MIX) {
                 runCatching { youTubeScraperDataSource.fetchYouTubeVideoMixes() }
                     .onSuccess { list ->
                         _uiState.update {

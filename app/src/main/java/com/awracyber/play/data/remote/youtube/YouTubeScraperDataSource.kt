@@ -5,6 +5,9 @@ import com.awracyber.play.data.mapper.toDomain
 import com.awracyber.play.domain.model.MediaItem
 import com.awracyber.play.util.TimeFormatters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -39,18 +42,71 @@ class YouTubeScraperDataSource @Inject constructor(
         }
 
         val cookie = if (settings.youtubeLoggedIn) settings.youtubeCookie else ""
-        val categoryLabel = if (cookie.isNotBlank()) "YouTube Music (Akun)" else "YouTube Music (Tamu)"
+        val merged = LinkedHashMap<String, MediaItem>()
 
-        // 2. YouTube Music Home (FEmusic_home for logged-in Google account, or FEmusic_explore for Guest)
-        val browseId = "FEmusic_home"
-        val ytmHome = fetchYouTubeMusicBrowse("FEmusic_home", categoryLabel, cookie)
-        val ytmExplore = if (ytmHome.size < 25) fetchYouTubeMusicBrowse("FEmusic_explore", categoryLabel, cookie) else emptyList()
-        val ytmItems = (ytmHome + ytmExplore).distinctBy { it.id }
-            .ifEmpty {
-                fetchAndParseHtml("https://www.youtube.com/feed/trending?bp=4gINGgt5dG1hX2NoYXJ0cw%3D%3D&gl=ID&hl=id", categoryLabel, cookie).first
+        // 2. Fetch FEmusic_home (with continuations), FEmusic_explore, FEmusic_charts in parallel
+        coroutineScope {
+            val homeJob = async { fetchYouTubeMusicBrowsePaged("FEmusic_home", "Pilihan Teratas Indonesia", cookie, maxPages = 3) }
+            val exploreJob = async { fetchYouTubeMusicBrowsePaged("FEmusic_explore", "Rilis Terbaru & Trending", cookie, maxPages = 2) }
+            val chartsJob = async { fetchYouTubeMusicBrowse("FEmusic_charts", "Tangga Lagu Indonesia", cookie) }
+            val popJob = async { fetchAndParseHtml("https://www.youtube.com/results?search_query=lagu+pop+indonesia+terbaru+hits&gl=ID&hl=id", "Pop & Akustik Indonesia", cookie).first }
+            val remixJob = async { fetchAndParseHtml("https://www.youtube.com/results?search_query=lagu+dangdut+koplo+remix+viral+indonesia&gl=ID&hl=id", "Dangdut, Koplo & Remix", cookie).first }
+            val baratJob = async { fetchAndParseHtml("https://www.youtube.com/results?search_query=lagu+barat+hits+populer+tiktok&gl=ID&hl=id", "Hits Barat & Viral", cookie).first }
+
+            listOf(homeJob, exploreJob, chartsJob, popJob, remixJob, baratJob).awaitAll().flatten().forEach { item ->
+                merged.putIfAbsent(item.videoId ?: item.id, item)
             }
+        }
 
-        ytmItems.ifEmpty { YouTubeMockData.trendingItems }
+        if (merged.isEmpty()) {
+            fetchAndParseHtml(
+                "https://www.youtube.com/feed/trending?bp=4gINGgt5dG1hX2NoYXJ0cw%3D%3D&gl=ID&hl=id",
+                "Pilihan Teratas Indonesia",
+                cookie
+            ).first.forEach { merged.putIfAbsent(it.videoId ?: it.id, it) }
+        }
+
+        merged.values.toList().ifEmpty { YouTubeMockData.trendingItems }
+    }
+
+    suspend fun fetchYouTubeHomeFeed(): List<MediaItem> = withContext(Dispatchers.IO) {
+        val settings = prefs.settingsFlow.first()
+        val cookie = if (settings.youtubeLoggedIn) settings.youtubeCookie else ""
+        val merged = LinkedHashMap<String, MediaItem>()
+
+        coroutineScope {
+            val jobs = listOf(
+                async {
+                    fetchAndParseHtml("https://www.youtube.com/feed/trending?gl=ID&hl=id", "Trending Indonesia", cookie).first
+                },
+                async {
+                    fetchYouTubeVideoMixes().take(18).map { it.copy(category = "Mix & Playlist Video") }
+                },
+                async {
+                    fetchAndParseHtml("https://www.youtube.com/results?search_query=video+populer+indonesia+terbaru+hari+ini&gl=ID&hl=id", "Rekomendasi Populer", cookie).first
+                },
+                async {
+                    fetchAndParseHtml("https://www.youtube.com/results?search_query=video+musik+indonesia+terbaru+official&gl=ID&hl=id", "Musik & Live Performance", cookie).first
+                },
+                async {
+                    fetchAndParseHtml("https://www.youtube.com/results?search_query=podcast+talkshow+indonesia+terbaru&gl=ID&hl=id", "Podcast & Talkshow", cookie).first
+                },
+                async {
+                    fetchAndParseHtml("https://www.youtube.com/results?search_query=highlights+sepak+bola+terbaru+timnas+liga+inggris&gl=ID&hl=id", "Olahraga & Sepak Bola", cookie).first
+                },
+                async {
+                    fetchAndParseHtml("https://www.youtube.com/results?search_query=gaming+esports+indonesia+terbaru&gl=ID&hl=id", "Gaming & Esports", cookie).first
+                },
+                async {
+                    fetchAndParseHtml("https://www.youtube.com/results?search_query=review+teknologi+berita+kuliner+indonesia+terbaru&gl=ID&hl=id", "Teknologi, Berita & Kuliner", cookie).first
+                }
+            )
+            jobs.awaitAll().flatten().forEach { item ->
+                merged.putIfAbsent(item.videoId ?: item.id, item)
+            }
+        }
+
+        merged.values.toList().ifEmpty { YouTubeMockData.trendingItems }
     }
 
     override suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {
@@ -97,6 +153,75 @@ class YouTubeScraperDataSource @Inject constructor(
 
         val finalList = allItems.values.toList()
         finalList.ifEmpty { YouTubeMockData.searchMock(query) }
+    }
+
+    private fun fetchYouTubeMusicBrowsePaged(
+        browseId: String,
+        category: String,
+        cookie: String,
+        maxPages: Int = 2
+    ): List<MediaItem> {
+        val merged = LinkedHashMap<String, MediaItem>()
+        var nextToken: String? = null
+        for (page in 0 until maxPages) {
+            val body = executeYouTubeMusicBrowse(
+                browseId = if (page == 0) browseId else null,
+                continuation = nextToken,
+                cookie = cookie
+            ) ?: break
+            val parsed = parser.parseMusicItemsFromJson(body, category).map { it.toDomain() }
+            if (parsed.isEmpty()) break
+            parsed.forEach { merged.putIfAbsent(it.videoId ?: it.id, it) }
+            nextToken = parser.extractContinuationToken(body)
+            if (nextToken.isNullOrBlank()) break
+        }
+        return merged.values.toList()
+    }
+
+    private fun executeYouTubeMusicBrowse(
+        browseId: String?,
+        continuation: String?,
+        cookie: String
+    ): String? {
+        return runCatching {
+            val targetField = if (!continuation.isNullOrBlank()) {
+                ""continuation": "$continuation""
+            } else {
+                ""browseId": "${browseId.orEmpty()}""
+            }
+            val payload = """
+                {
+                  "context": {
+                    "client": {
+                      "clientName": "WEB_REMIX",
+                      "clientVersion": "1.20240724.01.00",
+                      "hl": "id",
+                      "gl": "ID"
+                    }
+                  },
+                  $targetField
+                }
+            """.trimIndent()
+            val builder = Request.Builder()
+                .url("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false")
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .header(
+                    "User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+                )
+                .header("Origin", "https://music.youtube.com")
+                .header("Referer", "https://music.youtube.com/")
+            if (cookie.isNotBlank()) {
+                builder.header("Cookie", cookie)
+                builder.header("X-Goog-AuthUser", "0")
+                buildSapisidHash(cookie, "https://music.youtube.com")?.let { auth ->
+                    builder.header("Authorization", auth)
+                }
+            }
+            okHttpClient.newCall(builder.build()).execute().use { response ->
+                if (!response.isSuccessful) null else response.body?.string()?.takeIf { it.isNotBlank() }
+            }
+        }.getOrNull()
     }
 
     private fun fetchYouTubeMusicBrowse(browseId: String, category: String, cookie: String): List<MediaItem> {
