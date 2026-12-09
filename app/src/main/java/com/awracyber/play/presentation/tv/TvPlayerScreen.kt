@@ -23,7 +23,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.awracyber.play.presentation.components.LacunaTagEditorDialog
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Fullscreen
@@ -89,6 +98,8 @@ fun TvPlayerScreen(
     val item = state.currentItem
 
     var isFullscreen by remember { mutableStateOf(false) }
+    var showTagEditor by remember { mutableStateOf(false) }
+    var showLacunaTagEditor by remember { mutableStateOf(false) }
 
     val lines = state.lyricsResult?.lines.orEmpty()
     val activeIdx = lines.indexOfLast { it.timeMs <= state.positionMs }.coerceAtLeast(0)
@@ -98,6 +109,117 @@ fun TvPlayerScreen(
         if (lines.isNotEmpty() && activeIdx in lines.indices) {
             runCatching {
                 lyricsListState.animateScrollToItem((activeIdx - 2).coerceAtLeast(0))
+            }
+        }
+    }
+
+    if (showLacunaTagEditor) {
+        LacunaTagEditorDialog(onDismiss = { showLacunaTagEditor = false })
+    }
+
+    if (showTagEditor && item != null) {
+        var editTitle by remember(item.id) { mutableStateOf(item.title) }
+        var editArtist by remember(item.id) { mutableStateOf(item.artistOrChannel) }
+        var editThumb by remember(item.id) { mutableStateOf(item.thumbnailUrl.orEmpty()) }
+
+        Dialog(
+            onDismissRequest = { showTagEditor = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(560.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(CyberBackground)
+                    .border(1.5.dp, NeonCyan.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Tag Editor Lagu & Video",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = NeonCyan,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TvFocusableButton(
+                        label = "Tutup",
+                        icon = Icons.Default.Close,
+                        onClick = { showTagEditor = false },
+                        paddingHorizontal = 10.dp,
+                        paddingVertical = 6.dp
+                    )
+                }
+
+                OutlinedTextField(
+                    value = editTitle,
+                    onValueChange = { editTitle = it },
+                    label = { Text("Judul Lagu / Video") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = NeonCyan,
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = editArtist,
+                    onValueChange = { editArtist = it },
+                    label = { Text("Artis / Channel") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = NeonCyan,
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = editThumb,
+                    onValueChange = { editThumb = it },
+                    label = { Text("URL Cover / Thumbnail (Opsional)") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = NeonCyan,
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TvFocusableButton(
+                        label = "Simpan Tag",
+                        icon = Icons.Default.Save,
+                        highlighted = true,
+                        onClick = {
+                            viewModel.updateTrackTags(editTitle, editArtist, editThumb)
+                            showTagEditor = false
+                            Toast.makeText(context, "Tag diperbarui & lirik disegarkan", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                    TvFocusableButton(
+                        label = "Lacuna Web Tag",
+                        icon = Icons.Default.Edit,
+                        onClick = {
+                            showTagEditor = false
+                            showLacunaTagEditor = true
+                        }
+                    )
+                }
             }
         }
     }
@@ -388,19 +510,23 @@ fun TvPlayerScreen(
                             paddingVertical = 8.dp
                         )
                     }
+                    TvFocusableButton(
+                        label = "Tag Editor",
+                        icon = Icons.Default.Edit,
+                        onClick = { showTagEditor = true },
+                        paddingHorizontal = 12.dp,
+                        paddingVertical = 8.dp
+                    )
                 }
             }
         }
 
-        // Right Column: Live Synced Multi-API Lyrics Panel for TV
+        // Right Column: Live Synced Multi-API Lyrics Panel (seamless blend, no box/border)
         Column(
             modifier = Modifier
                 .weight(0.85f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-                .padding(18.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

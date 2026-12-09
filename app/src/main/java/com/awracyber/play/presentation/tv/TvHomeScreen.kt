@@ -209,7 +209,7 @@ fun TvHomeScreen(
                     if (state.activePlatform == HomePlatform.YOUTUBE) {
                         val grouped = linkedMapOf<String, MutableList<MediaItem>>()
                         items.forEach { media ->
-                            val key = media.category.ifBlank { state.selectedYouTubeChip.label }
+                            val key = media.category?.takeIf { it.isNotBlank() } ?: state.selectedYouTubeChip.label
                             grouped.getOrPut(key) { mutableListOf() }.add(media)
                         }
                         if (grouped.size > 1) {
@@ -273,7 +273,7 @@ fun TvHomeScreen(
                         val playableItems = items.filter { it.videoId != null }.ifEmpty { items }
                         val groupedMusic = linkedMapOf<String, MutableList<MediaItem>>()
                         playableItems.forEach { media ->
-                            val key = media.category.ifBlank {
+                            val key = media.category?.takeIf { it.isNotBlank() } ?: run {
                                 if (state.activePlatform == HomePlatform.JOOX) "Top Hits JOOX Indonesia" else "Pilihan Teratas Indonesia"
                             }
                             groupedMusic.getOrPut(key) { mutableListOf() }.add(media)

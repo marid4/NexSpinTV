@@ -185,9 +185,9 @@ class YouTubeScraperDataSource @Inject constructor(
     ): String? {
         return runCatching {
             val targetField = if (!continuation.isNullOrBlank()) {
-                ""continuation": "$continuation""
+                "\"continuation\": \"$continuation\""
             } else {
-                ""browseId": "${browseId.orEmpty()}""
+                "\"browseId\": \"${browseId.orEmpty()}\""
             }
             val payload = """
                 {

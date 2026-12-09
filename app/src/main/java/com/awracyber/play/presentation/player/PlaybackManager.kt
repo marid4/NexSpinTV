@@ -536,6 +536,41 @@ class PlaybackManager @Inject constructor(
         _uiState.update { it.copy(repeatMode = nextMode) }
     }
 
+    fun updateCurrentTrackTags(title: String, artistOrChannel: String, thumbnailUrl: String?) {
+        val current = _uiState.value.currentItem ?: return
+        val cleanTitle = title.trim().ifBlank { current.title }
+        val cleanArtist = artistOrChannel.trim().ifBlank { current.artistOrChannel }
+        val cleanThumb = thumbnailUrl?.trim()?.takeIf { it.isNotBlank() } ?: current.thumbnailUrl
+        val updatedItem = current.copy(
+            title = cleanTitle,
+            artistOrChannel = cleanArtist,
+            thumbnailUrl = cleanThumb
+        )
+        _uiState.update { st ->
+            st.copy(
+                currentItem = updatedItem,
+                queue = st.queue.map { if (it.id == updatedItem.id) updatedItem else it }
+            )
+        }
+        scope.launch(Dispatchers.IO) {
+            trackTagDao.upsert(
+                TrackTagOverrideEntity(
+                    mediaId = updatedItem.id,
+                    title = cleanTitle,
+                    artistOrChannel = cleanArtist,
+                    thumbnailUrl = cleanThumb,
+                    updatedAtMs = System.currentTimeMillis()
+                )
+            )
+        }
+        lyricsJob?.cancel()
+        lyricsJob = scope.launch {
+            _uiState.update { it.copy(isLoadingLyrics = true) }
+            val result = autoLyricsService.fetchLyrics(updatedItem)
+            _uiState.update { it.copy(lyricsResult = result, isLoadingLyrics = false) }
+        }
+    }
+
     fun setPlaybackSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.5f, 2.0f)
         _controllerFlow.value?.setPlaybackSpeed(clamped)

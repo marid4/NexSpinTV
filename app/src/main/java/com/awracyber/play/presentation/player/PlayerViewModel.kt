@@ -46,6 +46,10 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch { toggleFavoriteUseCase(item) }
     }
 
+    fun updateTrackTags(title: String, artistOrChannel: String, thumbnailUrl: String?) {
+        playbackManager.updateCurrentTrackTags(title, artistOrChannel, thumbnailUrl)
+    }
+
     fun setAudioOnlyMode(audioOnly: Boolean) {
         playbackManager.setAudioOnlyMode(audioOnly)
     }
