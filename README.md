@@ -26,8 +26,6 @@
 - **Async**: Kotlin Coroutines + StateFlow / Flow
 - **Minimum SDK**: 24 | **Target / Compile SDK**: 34
 
-## Cara Build Lokal
-
 ## Disclaimer Penggunaan Scraper YouTube
 
 Modul `YouTubeScraperDataSource` mengambil metadata publik (judul, thumbnail, nama channel, durasi, view count, dan `videoId`) hanya untuk keperluan edukasi dan demonstrasi arsitektur modular. Pengguna dan pengembang bertanggung jawab penuh untuk memastikan bahwa setiap penggunaan, modifikasi, atau distribusi aplikasi mematuhi **Terms of Service YouTube** serta hukum hak cipta dan regulasi yang berlaku di wilayah masing-masing. Interface `YouTubeDataSource` dirancang terpisah dari UI dan Repository agar mudah diganti dengan API resmi (misalnya YouTube Data API v3) atau sumber media lain.
