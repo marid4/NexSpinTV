@@ -46,9 +46,11 @@ import com.awracyber.play.presentation.components.CyberEmptyView
 import com.awracyber.play.presentation.components.CyberErrorView
 import com.awracyber.play.presentation.components.CyberLoadingView
 import com.awracyber.play.presentation.home.HomeMoodChip
+import com.awracyber.play.presentation.home.AppleMusicTab
 import com.awracyber.play.presentation.home.HomePlatform
 import com.awracyber.play.presentation.home.HomeViewModel
 import com.awracyber.play.presentation.home.JooxTab
+import com.awracyber.play.presentation.home.SpotifyTab
 import com.awracyber.play.presentation.home.YouTubeVideoChip
 import com.awracyber.play.presentation.theme.CyberSurface
 import com.awracyber.play.presentation.theme.NeonCyan
@@ -68,6 +70,8 @@ fun TvHomeScreen(
 
     val jooxGreen = Color(0xFF00E676)
     val ytRed = Color(0xFFFF0033)
+    val spotifyGreen = Color(0xFF1DB954)
+    val appleRed = Color(0xFFFA243C)
 
     fun playListItem(item: MediaItem, queue: List<MediaItem>) {
         if (viewModel.isPlaylistOrMix(item)) {
@@ -99,18 +103,25 @@ fun TvHomeScreen(
                     color = TextPrimary,
                     fontWeight = FontWeight.ExtraBold
                 )
-                HomePlatform.entries.forEach { platform ->
-                    val accent = when (platform) {
-                        HomePlatform.JOOX -> jooxGreen
-                        HomePlatform.YOUTUBE -> ytRed
-                        HomePlatform.YOUTUBE_MUSIC -> NeonCyan
+                LazyRow(
+                    modifier = Modifier.weight(1f, fill = false),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(HomePlatform.entries) { platform ->
+                        val accent = when (platform) {
+                            HomePlatform.JOOX -> jooxGreen
+                            HomePlatform.SPOTIFY -> spotifyGreen
+                            HomePlatform.APPLE_MUSIC -> appleRed
+                            HomePlatform.YOUTUBE -> ytRed
+                            HomePlatform.YOUTUBE_MUSIC -> NeonCyan
+                        }
+                        TvFocusableChip(
+                            label = platform.label,
+                            selected = state.activePlatform == platform,
+                            accentColor = accent,
+                            onClick = { viewModel.selectPlatform(platform) }
+                        )
                     }
-                    TvFocusableChip(
-                        label = platform.label,
-                        selected = state.activePlatform == platform,
-                        accentColor = accent,
-                        onClick = { viewModel.selectPlatform(platform) }
-                    )
                 }
             }
 
@@ -165,6 +176,26 @@ fun TvHomeScreen(
                         )
                     }
                 }
+                HomePlatform.SPOTIFY -> {
+                    items(SpotifyTab.entries) { tab ->
+                        TvFocusableChip(
+                            label = tab.label,
+                            selected = state.selectedSpotifyTab == tab,
+                            accentColor = spotifyGreen,
+                            onClick = { viewModel.selectSpotifyTab(tab) }
+                        )
+                    }
+                }
+                HomePlatform.APPLE_MUSIC -> {
+                    items(AppleMusicTab.entries) { tab ->
+                        TvFocusableChip(
+                            label = tab.label,
+                            selected = state.selectedAppleTab == tab,
+                            accentColor = appleRed,
+                            onClick = { viewModel.selectAppleTab(tab) }
+                        )
+                    }
+                }
             }
         }
 
@@ -174,6 +205,8 @@ fun TvHomeScreen(
             HomePlatform.YOUTUBE_MUSIC -> state.feedState
             HomePlatform.YOUTUBE -> state.youtubeVideoFeedState
             HomePlatform.JOOX -> state.jooxFeedState
+            HomePlatform.SPOTIFY -> state.spotifyFeedState
+            HomePlatform.APPLE_MUSIC -> state.appleFeedState
         }
 
         when (activeResource) {
@@ -295,15 +328,36 @@ fun TvHomeScreen(
                                 }
                             }
                         } else {
-                            val fallbackTitles = if (state.activePlatform == HomePlatform.JOOX) {
-                                listOf(
-                                    "Top Hits JOOX Indonesia",
-                                    "Lagu Populer JOOX",
-                                    "Rekomendasi Pilihan JOOX",
-                                    "Mood & Santai JOOX",
-                                    "Eksplorasi JOOX Lainnya"
+                            val fallbackTitles = when (state.activePlatform) {
+                                HomePlatform.JOOX -> listOf(
+                                    "Kamu Mungkin Suka",
+                                    "Tangga Lagu Terpopuler JOOX",
+                                    "Pilihan Editor",
+                                    "Rilis Terbaru",
+                                    "Orkes Dangdut"
                                 )
-                            } else {
+                                HomePlatform.SPOTIFY -> listOf(
+                                    "Recently Played",
+                                    "Made For You",
+                                    "Popular Radio",
+                                    "Charts",
+                                    "Popular Albums and Singles",
+                                    "Popular Artists",
+                                    "New Releases For You"
+                                )
+                                HomePlatform.APPLE_MUSIC -> listOf(
+                                    "New",
+                                    "Nonstop Holiday Hits",
+                                    "Best New Songs",
+                                    "New This Week",
+                                    "Recent Releases",
+                                    "Updated Playlists",
+                                    "Trending Songs",
+                                    "Daily Top 100",
+                                    "City Charts",
+                                    "Only on Apple Music"
+                                )
+                                else ->
                                 listOf(
                                     "Pilihan Teratas Indonesia",
                                     "Trending & Viral Saat Ini",

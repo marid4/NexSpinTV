@@ -238,8 +238,14 @@ class PlaybackManager @Inject constructor(
                 return@launch
             }
 
-            if (effectiveItem.mediaUri.startsWith("joox_query://")) {
-                val query = effectiveItem.mediaUri.removePrefix("joox_query://")
+            if (effectiveItem.mediaUri.startsWith("joox_query://") ||
+                effectiveItem.mediaUri.startsWith("spotify_query://") ||
+                effectiveItem.mediaUri.startsWith("apple_query://")
+            ) {
+                val query = effectiveItem.mediaUri
+                    .removePrefix("joox_query://")
+                    .removePrefix("spotify_query://")
+                    .removePrefix("apple_query://")
                     .ifBlank { "${effectiveItem.artistOrChannel} ${effectiveItem.title}" }
                 _controllerFlow.value?.pause()
                 _uiState.update {

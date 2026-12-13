@@ -119,6 +119,14 @@ fun TvSettingsScreen(
                         jooxCookieInput = cookie
                         authStatusMessage = "Login JOOX berhasil disimpan."
                     }
+                    AuthProvider.SPOTIFY -> {
+                        viewModel.setSpotifyAuth(true, cookie)
+                        authStatusMessage = "Login Spotify berhasil disimpan."
+                    }
+                    AuthProvider.APPLE_MUSIC -> {
+                        viewModel.setAppleMusicAuth(true, cookie)
+                        authStatusMessage = "Login Apple Music berhasil disimpan."
+                    }
                 }
                 activeAuthProvider = null
             },
@@ -392,6 +400,85 @@ fun TvSettingsScreen(
                             authStatusMessage = if (trimmed.isNotBlank()) "Cookie JOOX disimpan." else "Cookie JOOX dikosongkan."
                         }
                     )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Spotify & Apple Music Login
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Akun Spotify",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (settings.spotifyLoggedIn) "Status: Terhubung" else "Status: Mode Tamu",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (settings.spotifyLoggedIn) NeonCyan else TextSecondary
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TvFocusableButton(
+                            label = if (settings.spotifyLoggedIn) "Login Ulang" else "Login Spotify (TV)",
+                            icon = Icons.Default.Login,
+                            highlighted = !settings.spotifyLoggedIn,
+                            onClick = { activeAuthProvider = AuthProvider.SPOTIFY }
+                        )
+                        if (settings.spotifyLoggedIn) {
+                            TvFocusableButton(
+                                label = "Logout",
+                                icon = Icons.Default.Logout,
+                                onClick = {
+                                    viewModel.setSpotifyAuth(false, "")
+                                    authStatusMessage = "Akun Spotify telah logout."
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Akun Apple Music",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (settings.appleMusicLoggedIn) "Status: Terhubung" else "Status: Mode Tamu",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (settings.appleMusicLoggedIn) NeonCyan else TextSecondary
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TvFocusableButton(
+                            label = if (settings.appleMusicLoggedIn) "Login Ulang" else "Login Apple (TV)",
+                            icon = Icons.Default.Login,
+                            highlighted = !settings.appleMusicLoggedIn,
+                            onClick = { activeAuthProvider = AuthProvider.APPLE_MUSIC }
+                        )
+                        if (settings.appleMusicLoggedIn) {
+                            TvFocusableButton(
+                                label = "Logout",
+                                icon = Icons.Default.Logout,
+                                onClick = {
+                                    viewModel.setAppleMusicAuth(false, "")
+                                    authStatusMessage = "Akun Apple Music telah logout."
+                                }
+                            )
+                        }
+                    }
                 }
 
                 if (!authStatusMessage.isNullOrBlank()) {

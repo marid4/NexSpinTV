@@ -2,7 +2,9 @@ package com.awracyber.play.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.awracyber.play.data.remote.apple.AppleMusicDataSource
 import com.awracyber.play.data.remote.joox.JooxDataSource
+import com.awracyber.play.data.remote.spotify.SpotifyDataSource
 import com.awracyber.play.data.remote.youtube.YouTubeScraperDataSource
 import com.awracyber.play.domain.model.FeedCategory
 import com.awracyber.play.domain.model.MediaItem
@@ -28,7 +30,9 @@ import javax.inject.Inject
 enum class HomePlatform(val label: String) {
     YOUTUBE_MUSIC("YT Music"),
     YOUTUBE("YouTube"),
-    JOOX("JOOX")
+    JOOX("JOOX"),
+    SPOTIFY("Spotify"),
+    APPLE_MUSIC("Apple Music")
 }
 
 enum class HomeMoodChip(
@@ -71,20 +75,43 @@ enum class YouTubeVideoChip(
 enum class JooxTab(val label: String, val query: String?) {
     DISCOVER("Discover", null),
     CHARTS("Top Charts", "lagu indonesia terpopuler"),
+    VIDEO("Video", "video musik official indonesia"),
     RADIO("Radio", "mix radio hits indonesia"),
     KARAOKE("Karaoke", "lagu karaoke populer indonesia"),
     PLAYLIST("Playlist", "playlist hits indonesia terbaru")
+}
+
+enum class SpotifyTab(val label: String, val query: String?) {
+    DISCOVER("Discover", "top hits indonesia spotify viral"),
+    TOP_50("Top 50 ID", "lagu indonesia terpopuler 2025 2026"),
+    VIRAL("Viral", "lagu viral tiktok indonesia"),
+    MIX("Daily Mix", "mix lagu pop akustik indonesia"),
+    PODCAST("Podcast", "podcast indonesia populer")
+}
+
+enum class AppleMusicTab(val label: String, val query: String?, val isVideo: Boolean = false) {
+    TOP_CHARTS("Top Charts", null, false),
+    HITS_ID("Hits ID", "lagu indonesia populer hits", false),
+    VIDEO("Video Musik", null, true),
+    POP_RNB("Pop & R&B", "pop rnb hits terbaru", false),
+    CHILL("Santai", "akustik santai indonesia", false)
 }
 
 data class HomeUiState(
     val selectedChip: HomeMoodChip = HomeMoodChip.ALL,
     val selectedYouTubeChip: YouTubeVideoChip = YouTubeVideoChip.ALL,
     val selectedJooxTab: JooxTab = JooxTab.DISCOVER,
+    val selectedSpotifyTab: SpotifyTab = SpotifyTab.DISCOVER,
+    val selectedAppleTab: AppleMusicTab = AppleMusicTab.TOP_CHARTS,
     val feedState: Resource<List<MediaItem>> = Resource.Loading,
     val youtubeVideoFeedState: Resource<List<MediaItem>> = Resource.Loading,
     val jooxFeedState: Resource<List<MediaItem>> = Resource.Loading,
+    val spotifyFeedState: Resource<List<MediaItem>> = Resource.Loading,
+    val appleFeedState: Resource<List<MediaItem>> = Resource.Loading,
     val youtubeLoggedIn: Boolean = false,
     val jooxLoggedIn: Boolean = false,
+    val spotifyLoggedIn: Boolean = false,
+    val appleMusicLoggedIn: Boolean = false,
     val activePlatform: HomePlatform = HomePlatform.YOUTUBE_MUSIC
 )
 
@@ -93,6 +120,8 @@ class HomeViewModel @Inject constructor(
     private val getYouTubeFeed: GetYouTubeFeedUseCase,
     private val searchYouTube: SearchYouTubeUseCase,
     private val jooxDataSource: JooxDataSource,
+    private val spotifyDataSource: SpotifyDataSource,
+    private val appleMusicDataSource: AppleMusicDataSource,
     private val youTubeScraperDataSource: YouTubeScraperDataSource,
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
     localMediaRepository: LocalMediaRepository,
@@ -116,6 +145,8 @@ class HomeViewModel @Inject constructor(
     private var feedJob: Job? = null
     private var ytVideoJob: Job? = null
     private var jooxJob: Job? = null
+    private var spotifyJob: Job? = null
+    private var appleJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -124,7 +155,9 @@ class HomeViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         youtubeLoggedIn = s.youtubeLoggedIn,
-                        jooxLoggedIn = s.jooxLoggedIn
+                        jooxLoggedIn = s.jooxLoggedIn,
+                        spotifyLoggedIn = s.spotifyLoggedIn,
+                        appleMusicLoggedIn = s.appleMusicLoggedIn
                     )
                 }
                 if (prevYt != s.youtubeLoggedIn) {
@@ -151,6 +184,16 @@ class HomeViewModel @Inject constructor(
                     loadJooxFeed(_uiState.value.selectedJooxTab)
                 }
             }
+            HomePlatform.SPOTIFY -> {
+                if (_uiState.value.spotifyFeedState !is Resource.Success) {
+                    loadSpotifyFeed(_uiState.value.selectedSpotifyTab)
+                }
+            }
+            HomePlatform.APPLE_MUSIC -> {
+                if (_uiState.value.appleFeedState !is Resource.Success) {
+                    loadAppleFeed(_uiState.value.selectedAppleTab)
+                }
+            }
             HomePlatform.YOUTUBE_MUSIC -> Unit
         }
     }
@@ -170,9 +213,21 @@ class HomeViewModel @Inject constructor(
         loadJooxFeed(tab)
     }
 
+    fun selectSpotifyTab(tab: SpotifyTab) {
+        _uiState.update { it.copy(selectedSpotifyTab = tab) }
+        loadSpotifyFeed(tab)
+    }
+
+    fun selectAppleTab(tab: AppleMusicTab) {
+        _uiState.update { it.copy(selectedAppleTab = tab) }
+        loadAppleFeed(tab)
+    }
+
     fun refresh() {
         when (_uiState.value.activePlatform) {
             HomePlatform.JOOX -> loadJooxFeed(_uiState.value.selectedJooxTab)
+            HomePlatform.SPOTIFY -> loadSpotifyFeed(_uiState.value.selectedSpotifyTab)
+            HomePlatform.APPLE_MUSIC -> loadAppleFeed(_uiState.value.selectedAppleTab)
             HomePlatform.YOUTUBE -> loadYouTubeVideoChip(_uiState.value.selectedYouTubeChip, forceRefresh = true)
             HomePlatform.YOUTUBE_MUSIC -> loadChip(_uiState.value.selectedChip, forceRefresh = true)
         }
@@ -197,19 +252,7 @@ class HomeViewModel @Inject constructor(
         ytVideoJob?.cancel()
         _uiState.update { it.copy(selectedYouTubeChip = chip, youtubeVideoFeedState = Resource.Loading) }
         ytVideoJob = viewModelScope.launch {
-            if (chip == YouTubeVideoChip.ALL) {
-                runCatching { youTubeScraperDataSource.fetchYouTubeHomeFeed() }
-                    .onSuccess { list ->
-                        _uiState.update {
-                            it.copy(youtubeVideoFeedState = if (list.isEmpty()) Resource.Empty else Resource.Success(list))
-                        }
-                    }
-                    .onFailure { err ->
-                        _uiState.update {
-                            it.copy(youtubeVideoFeedState = Resource.Error(err.localizedMessage ?: "Gagal memuat Beranda YouTube", err))
-                        }
-                    }
-            } else if (chip == YouTubeVideoChip.MIX) {
+            if (chip == YouTubeVideoChip.MIX) {
                 runCatching { youTubeScraperDataSource.fetchYouTubeVideoMixes() }
                     .onSuccess { list ->
                         _uiState.update {
@@ -239,10 +282,10 @@ class HomeViewModel @Inject constructor(
         _uiState.update { it.copy(jooxFeedState = Resource.Loading) }
         jooxJob = viewModelScope.launch {
             runCatching {
-                if (tab.query == null) {
-                    jooxDataSource.getIndonesiaCharts()
-                } else {
-                    jooxDataSource.search(tab.query)
+                when {
+                    tab == JooxTab.VIDEO -> jooxDataSource.getVideos()
+                    tab.query == null -> jooxDataSource.getIndonesiaCharts()
+                    else -> jooxDataSource.search(tab.query)
                 }
             }.onSuccess { list ->
                 if (list.isEmpty()) {
@@ -255,6 +298,48 @@ class HomeViewModel @Inject constructor(
                     it.copy(jooxFeedState = Resource.Error(err.localizedMessage ?: "Gagal memuat JOOX Indonesia", err))
                 }
             }
+        }
+    }
+
+    private fun loadSpotifyFeed(tab: SpotifyTab) {
+        spotifyJob?.cancel()
+        _uiState.update { it.copy(spotifyFeedState = Resource.Loading) }
+        spotifyJob = viewModelScope.launch {
+            runCatching { if (tab == SpotifyTab.DISCOVER) spotifyDataSource.getHomeDashboard() else spotifyDataSource.getHomeFeed(tab.query) }
+                .onSuccess { list ->
+                    _uiState.update {
+                        it.copy(spotifyFeedState = if (list.isEmpty()) Resource.Empty else Resource.Success(list))
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(spotifyFeedState = Resource.Error(err.localizedMessage ?: "Gagal memuat Spotify", err))
+                    }
+                }
+        }
+    }
+
+    private fun loadAppleFeed(tab: AppleMusicTab) {
+        appleJob?.cancel()
+        _uiState.update { it.copy(appleFeedState = Resource.Loading) }
+        appleJob = viewModelScope.launch {
+            runCatching {
+                when {
+                    tab == AppleMusicTab.TOP_CHARTS -> appleMusicDataSource.getHomeDashboard()
+                    tab.query == null -> appleMusicDataSource.getTopCharts(isVideo = tab.isVideo)
+                    else -> appleMusicDataSource.search(tab.query, isVideo = tab.isVideo)
+                }
+            }
+                .onSuccess { list ->
+                    _uiState.update {
+                        it.copy(appleFeedState = if (list.isEmpty()) Resource.Empty else Resource.Success(list))
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(appleFeedState = Resource.Error(err.localizedMessage ?: "Gagal memuat Apple Music", err))
+                    }
+                }
         }
     }
 

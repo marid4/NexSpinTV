@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
@@ -80,11 +82,12 @@ fun TvPlaylistDetailScreen(
             .padding(24.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // Left Column: Artwork + Metadata + D-Pad Action Buttons
+        // Left Column: Artwork + Metadata + D-Pad Action Buttons (scrollable so buttons never squish)
         Column(
             modifier = Modifier
-                .weight(0.75f)
-                .fillMaxHeight(),
+                .weight(0.8f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.Start
         ) {
             TvFocusableButton(
@@ -93,11 +96,11 @@ fun TvPlaylistDetailScreen(
                 onClick = onBack
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Box(
                 modifier = Modifier
-                    .size(210.dp)
+                    .size(156.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(CyberSurface)
                     .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
@@ -112,7 +115,7 @@ fun TvPlaylistDetailScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = item.title,
@@ -134,7 +137,7 @@ fun TvPlaylistDetailScreen(
                 color = TextSecondary
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvFocusableButton(

@@ -22,6 +22,10 @@ data class UserSettings(
     val youtubeCookie: String = "",
     val jooxLoggedIn: Boolean = false,
     val jooxCookie: String = "",
+    val spotifyLoggedIn: Boolean = false,
+    val spotifyCookie: String = "",
+    val appleMusicLoggedIn: Boolean = false,
+    val appleMusicCookie: String = "",
     val bassBoostStrength: Int = 0,
     val virtualizerStrength: Int = 0,
     val loudnessGainMb: Int = 0,
@@ -53,6 +57,8 @@ interface SettingsRepository {
     suspend fun removeSearchHistory(query: String)
     suspend fun clearSearchHistory()
     suspend fun setJooxAuth(loggedIn: Boolean, cookie: String)
+    suspend fun setSpotifyAuth(loggedIn: Boolean, cookie: String)
+    suspend fun setAppleMusicAuth(loggedIn: Boolean, cookie: String)
     suspend fun setAudioDspEffects(bassBoost: Int, virtualizer: Int, loudnessMb: Int, reverbPreset: Int)
     suspend fun setYtdlpDownloadDir(path: String)
     suspend fun setAppThemeName(themeName: String)

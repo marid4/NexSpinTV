@@ -143,6 +143,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setJooxAuth(loggedIn, cookie) }
     }
 
+    fun setSpotifyAuth(loggedIn: Boolean, cookie: String) {
+        viewModelScope.launch { settingsRepository.setSpotifyAuth(loggedIn, cookie) }
+    }
+
+    fun setAppleMusicAuth(loggedIn: Boolean, cookie: String) {
+        viewModelScope.launch { settingsRepository.setAppleMusicAuth(loggedIn, cookie) }
+    }
+
     fun updateDspEffects(
         bassStrength: Int = settings.value.bassBoostStrength,
         virtualizerStrength: Int = settings.value.virtualizerStrength,

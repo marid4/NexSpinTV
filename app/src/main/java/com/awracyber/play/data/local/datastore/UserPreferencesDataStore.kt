@@ -39,6 +39,10 @@ class UserPreferencesDataStore @Inject constructor(
         val YT_COOKIE = stringPreferencesKey("youtube_cookie")
         val JOOX_LOGGED_IN = booleanPreferencesKey("joox_logged_in")
         val JOOX_COOKIE = stringPreferencesKey("joox_cookie")
+        val SPOTIFY_LOGGED_IN = booleanPreferencesKey("spotify_logged_in")
+        val SPOTIFY_COOKIE = stringPreferencesKey("spotify_cookie")
+        val APPLE_MUSIC_LOGGED_IN = booleanPreferencesKey("apple_music_logged_in")
+        val APPLE_MUSIC_COOKIE = stringPreferencesKey("apple_music_cookie")
         val BASS_BOOST = intPreferencesKey("dsp_bass_boost")
         val VIRTUALIZER = intPreferencesKey("dsp_virtualizer")
         val LOUDNESS_MB = intPreferencesKey("dsp_loudness_mb")
@@ -74,6 +78,10 @@ class UserPreferencesDataStore @Inject constructor(
             youtubeCookie = prefs[Keys.YT_COOKIE] ?: "",
             jooxLoggedIn = prefs[Keys.JOOX_LOGGED_IN] ?: false,
             jooxCookie = prefs[Keys.JOOX_COOKIE] ?: "",
+            spotifyLoggedIn = prefs[Keys.SPOTIFY_LOGGED_IN] ?: false,
+            spotifyCookie = prefs[Keys.SPOTIFY_COOKIE] ?: "",
+            appleMusicLoggedIn = prefs[Keys.APPLE_MUSIC_LOGGED_IN] ?: false,
+            appleMusicCookie = prefs[Keys.APPLE_MUSIC_COOKIE] ?: "",
             bassBoostStrength = prefs[Keys.BASS_BOOST] ?: 0,
             virtualizerStrength = prefs[Keys.VIRTUALIZER] ?: 0,
             loudnessGainMb = prefs[Keys.LOUDNESS_MB] ?: 0,
@@ -242,6 +250,20 @@ class UserPreferencesDataStore @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[Keys.YTDLP_DIR] = path.trim()
             prefs[Keys.YTDLP_PROMPT_SHOWN] = true
+        }
+    }
+
+    suspend fun setSpotifyAuth(loggedIn: Boolean, cookie: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SPOTIFY_LOGGED_IN] = loggedIn
+            prefs[Keys.SPOTIFY_COOKIE] = cookie
+        }
+    }
+
+    suspend fun setAppleMusicAuth(loggedIn: Boolean, cookie: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.APPLE_MUSIC_LOGGED_IN] = loggedIn
+            prefs[Keys.APPLE_MUSIC_COOKIE] = cookie
         }
     }
 }

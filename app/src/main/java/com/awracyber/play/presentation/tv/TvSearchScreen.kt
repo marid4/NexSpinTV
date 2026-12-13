@@ -98,6 +98,8 @@ fun TvSearchScreen(
     }
     val jooxGreen = Color(0xFF00E676)
     val ytRed = Color(0xFFFF0033)
+    val spotifyGreen = Color(0xFF1DB954)
+    val appleRed = Color(0xFFFA243C)
 
     Column(
         modifier = Modifier
@@ -118,6 +120,8 @@ fun TvSearchScreen(
             SearchPlatform.entries.forEach { platform ->
                 val accent = when (platform) {
                     SearchPlatform.JOOX -> jooxGreen
+                    SearchPlatform.SPOTIFY -> spotifyGreen
+                    SearchPlatform.APPLE_MUSIC -> appleRed
                     SearchPlatform.YOUTUBE -> ytRed
                     SearchPlatform.YOUTUBE_MUSIC -> NeonCyan
                 }
@@ -143,7 +147,9 @@ fun TvSearchScreen(
                 placeholder = {
                     Text(
                         text = when (state.selectedPlatform) {
-                            SearchPlatform.JOOX -> "Cari lagu atau artis di JOOX..."
+                            SearchPlatform.JOOX -> "Cari lagu, video, atau artis di JOOX..."
+                            SearchPlatform.SPOTIFY -> "Cari lagu, mix, atau podcast di Spotify..."
+                            SearchPlatform.APPLE_MUSIC -> "Cari lagu atau MV di Apple Music..."
                             SearchPlatform.YOUTUBE -> "Cari video atau channel di YouTube..."
                             SearchPlatform.YOUTUBE_MUSIC -> "Cari lagu atau playlist di YT Music..."
                         },

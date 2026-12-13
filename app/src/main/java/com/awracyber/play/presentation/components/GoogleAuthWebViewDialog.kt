@@ -47,6 +47,16 @@ enum class AuthProvider(val title: String, val loginUrl: String, val targetDomai
         title = "Login JOOX Indonesia",
         loginUrl = "https://www.joox.com/id",
         targetDomain = "https://www.joox.com"
+    ),
+    SPOTIFY(
+        title = "Login Spotify",
+        loginUrl = "https://accounts.spotify.com/id/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
+        targetDomain = "https://open.spotify.com"
+    ),
+    APPLE_MUSIC(
+        title = "Login Apple Music",
+        loginUrl = "https://music.apple.com/id/browse",
+        targetDomain = "https://music.apple.com"
     )
 }
 
@@ -85,6 +95,12 @@ fun GoogleAuthWebViewDialog(
                         AuthProvider.JOOX ->
                             currentUrl.contains("joox.com") &&
                                 (cookies.contains("wmid=") || cookies.contains("session_key=") || cookies.contains("joox"))
+                        AuthProvider.SPOTIFY ->
+                            currentUrl.contains("open.spotify.com") &&
+                                (cookies.contains("sp_dc=") || cookies.contains("sp_t=") || cookies.contains("sp_key="))
+                        AuthProvider.APPLE_MUSIC ->
+                            currentUrl.contains("music.apple.com") &&
+                                (cookies.contains("media-user-token=") || cookies.contains("itctx=") || cookies.contains("mz_at0-"))
                     }
                     if (isAuthed) {
                         CookieManager.getInstance().flush()

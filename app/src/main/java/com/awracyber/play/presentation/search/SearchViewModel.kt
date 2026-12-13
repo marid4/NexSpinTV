@@ -2,7 +2,9 @@ package com.awracyber.play.presentation.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.awracyber.play.data.remote.apple.AppleMusicDataSource
 import com.awracyber.play.data.remote.joox.JooxDataSource
+import com.awracyber.play.data.remote.spotify.SpotifyDataSource
 import com.awracyber.play.domain.model.MediaItem
 import com.awracyber.play.domain.model.Resource
 import com.awracyber.play.domain.repository.LocalMediaRepository
@@ -26,7 +28,9 @@ import javax.inject.Inject
 enum class SearchPlatform(val label: String) {
     YOUTUBE_MUSIC("YT Music"),
     YOUTUBE("YouTube"),
-    JOOX("JOOX")
+    JOOX("JOOX"),
+    SPOTIFY("Spotify"),
+    APPLE_MUSIC("Apple Music")
 }
 
 data class SearchUiState(
@@ -40,6 +44,8 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val searchYouTubeUseCase: SearchYouTubeUseCase,
     private val jooxDataSource: JooxDataSource,
+    private val spotifyDataSource: SpotifyDataSource,
+    private val appleMusicDataSource: AppleMusicDataSource,
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
     private val localMediaRepository: LocalMediaRepository,
     private val settingsRepository: SettingsRepository,
@@ -95,16 +101,28 @@ class SearchViewModel @Inject constructor(
                 SearchPlatform.JOOX -> {
                     runCatching { jooxDataSource.search(raw) }
                         .onSuccess { list ->
-                            if (list.isEmpty()) {
-                                _uiState.update { it.copy(resultsState = Resource.Empty) }
-                            } else {
-                                _uiState.update { it.copy(resultsState = Resource.Success(list)) }
-                            }
+                            _uiState.update { it.copy(resultsState = if (list.isEmpty()) Resource.Empty else Resource.Success(list)) }
                         }
                         .onFailure { err ->
-                            _uiState.update {
-                                it.copy(resultsState = Resource.Error(err.localizedMessage ?: "Gagal mencari di JOOX", err))
-                            }
+                            _uiState.update { it.copy(resultsState = Resource.Error(err.localizedMessage ?: "Gagal mencari di JOOX", err)) }
+                        }
+                }
+                SearchPlatform.SPOTIFY -> {
+                    runCatching { spotifyDataSource.search(raw) }
+                        .onSuccess { list ->
+                            _uiState.update { it.copy(resultsState = if (list.isEmpty()) Resource.Empty else Resource.Success(list)) }
+                        }
+                        .onFailure { err ->
+                            _uiState.update { it.copy(resultsState = Resource.Error(err.localizedMessage ?: "Gagal mencari di Spotify", err)) }
+                        }
+                }
+                SearchPlatform.APPLE_MUSIC -> {
+                    runCatching { appleMusicDataSource.search(raw) }
+                        .onSuccess { list ->
+                            _uiState.update { it.copy(resultsState = if (list.isEmpty()) Resource.Empty else Resource.Success(list)) }
+                        }
+                        .onFailure { err ->
+                            _uiState.update { it.copy(resultsState = Resource.Error(err.localizedMessage ?: "Gagal mencari di Apple Music", err)) }
                         }
                 }
             }
@@ -129,7 +147,7 @@ class SearchViewModel @Inject constructor(
     fun playItem(item: MediaItem, list: List<MediaItem>) {
         when (_uiState.value.selectedPlatform) {
             SearchPlatform.YOUTUBE -> playbackManager.setAudioOnlyMode(false)
-            SearchPlatform.YOUTUBE_MUSIC, SearchPlatform.JOOX -> playbackManager.setAudioOnlyMode(true)
+            SearchPlatform.YOUTUBE_MUSIC, SearchPlatform.JOOX, SearchPlatform.SPOTIFY, SearchPlatform.APPLE_MUSIC -> playbackManager.setAudioOnlyMode(!item.isVideo)
         }
         playbackManager.playMedia(item, list)
     }

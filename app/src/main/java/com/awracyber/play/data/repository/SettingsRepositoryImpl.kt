@@ -35,6 +35,10 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.setYouTubeAuth(loggedIn, cookie)
     override suspend fun setJooxAuth(loggedIn: Boolean, cookie: String) =
         dataStore.setJooxAuth(loggedIn, cookie)
+    override suspend fun setSpotifyAuth(loggedIn: Boolean, cookie: String) =
+        dataStore.setSpotifyAuth(loggedIn, cookie)
+    override suspend fun setAppleMusicAuth(loggedIn: Boolean, cookie: String) =
+        dataStore.setAppleMusicAuth(loggedIn, cookie)
     override suspend fun setAudioDspEffects(bassBoost: Int, virtualizer: Int, loudnessMb: Int, reverbPreset: Int) =
         dataStore.setAudioDspEffects(bassBoost, virtualizer, loudnessMb, reverbPreset)
     override suspend fun setAppThemeName(themeName: String) = dataStore.setAppThemeName(themeName)

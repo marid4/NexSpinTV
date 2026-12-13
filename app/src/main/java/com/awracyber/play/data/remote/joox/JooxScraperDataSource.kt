@@ -33,10 +33,13 @@ class JooxScraperDataSource @Inject constructor(
         // 1. JOOX Indonesia Discover + Charts (country=id, lang=id)
         val discoverItems = scrapeJooxCharts("https://api-jooxtt.sanook.com/openjoox/v2/discover?country=id&lang=id", cookie)
         val chartItems = scrapeJooxCharts("https://api-jooxtt.sanook.com/openjoox/v2/charts?country=id&lang=id", cookie)
-        val jooxItems = (discoverItems + chartItems).distinctBy { it.id }
+        val dangdutItems = searchItunesIndonesia("orkes dangdut koplo indonesia hits", "Orkes Dangdut")
+        val recentItems = searchItunesIndonesia("lagu rilis terbaru indonesia 2025 2026", "Rilis Terbaru")
+        val baseItems = (discoverItems + chartItems).distinctBy { it.id }
             .ifEmpty { scrapeJooxWeb("https://www.joox.com/id", cookie) }
-            .ifEmpty { searchItunesIndonesia("lagu indonesia populer hits") }
+            .ifEmpty { searchItunesIndonesia("lagu indonesia populer hits", "JOOX Indonesia") }
 
+        val jooxItems = (baseItems + recentItems + dangdutItems).distinctBy { it.id }
         jooxItems.ifEmpty { JooxMockData.indonesiaCharts }
     }
 
@@ -50,6 +53,52 @@ class JooxScraperDataSource @Inject constructor(
         ).ifEmpty { searchItunesIndonesia(query) }
 
         jooxResults.ifEmpty { JooxMockData.indonesiaCharts }
+    }
+
+    override suspend fun getVideos(): List<MediaItem> = withContext(Dispatchers.IO) {
+        val cookie = prefs.settingsFlow.first().let { if (it.jooxLoggedIn) it.jooxCookie else "" }
+        val encoded = URLEncoder.encode("lagu indonesia official music video", "UTF-8")
+        val url = "https://itunes.apple.com/search?term=$encoded&media=musicVideo&country=ID&limit=50"
+        val mvItems = runCatching {
+            val builder = Request.Builder().url(url).header("User-Agent", "NexSpin/1.0")
+            if (cookie.isNotBlank()) builder.header("Cookie", cookie)
+            okHttpClient.newCall(builder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                val root = json.parseToJsonElement(resp.body?.string().orEmpty()).jsonObject
+                val results = root["results"]?.jsonArray ?: return@use emptyList()
+                results.mapNotNull { el ->
+                    val obj = el.jsonObject
+                    val trackId = obj["trackId"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                    val title = obj["trackName"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                    val artist = obj["artistName"]?.jsonPrimitive?.content ?: "Artis Indonesia"
+                    val durationMs = obj["trackTimeMillis"]?.jsonPrimitive?.longOrNull ?: 0L
+                    val thumb = obj["artworkUrl100"]?.jsonPrimitive?.content?.replace("100x100", "600x600")
+                    MediaItem(
+                        id = "jx_mv_$trackId",
+                        title = title,
+                        artistOrChannel = artist,
+                        durationMs = durationMs,
+                        durationText = TimeFormatters.formatDuration(durationMs),
+                        thumbnailUrl = thumb,
+                        mediaUri = "joox_query://$artist $title official music video",
+                        isVideo = true,
+                        isRemote = true,
+                        category = "JOOX Video"
+                    )
+                }
+            }
+        }.getOrElse { emptyList() }
+
+        mvItems.ifEmpty {
+            JooxMockData.indonesiaCharts.map {
+                it.copy(
+                    id = "mv_${it.id}",
+                    isVideo = true,
+                    mediaUri = it.mediaUri.replace("official audio", "official music video"),
+                    category = "JOOX Video"
+                )
+            }
+        }
     }
 
     private fun scrapeJooxCharts(url: String, cookie: String): List<MediaItem> {
@@ -104,7 +153,7 @@ class JooxScraperDataSource @Inject constructor(
         }.getOrElse { emptyList() }
     }
 
-    private fun searchItunesIndonesia(query: String): List<MediaItem> {
+    private fun searchItunesIndonesia(query: String, category: String = "JOOX Indonesia"): List<MediaItem> {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         val url = "https://itunes.apple.com/search?term=$encoded&media=music&country=ID&limit=100"
         return runCatching {
@@ -130,7 +179,7 @@ class JooxScraperDataSource @Inject constructor(
                         mediaUri = "joox_query://$artist $title official audio",
                         isVideo = false,
                         isRemote = true,
-                        category = "JOOX Indonesia"
+                        category = category
                     )
                 }
             }
